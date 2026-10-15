@@ -33,7 +33,7 @@ test('production native settings hide server configuration and permit explicit o
   ui.w.NativeBridge={native:()=>true,root:()=> 'https://old.example'};
   Object.assign(ui.w.AccountClient,{user:{id:'offline',nickname:'离线'},offline:true,disconnectLocal:async()=>{disconnected=true;ui.w.AccountClient.user=null;}});
   ui.click('nav','page','mine');ui.click('settings');
-  assert.equal(ui.find('server-settings'),undefined);assert.equal(ui.find('jobs'),undefined);assert.equal(disconnected,false);
+  assert.equal(ui.find('server-settings'),undefined);assert.equal(ui.find('jobs'),undefined);assert.equal(ui.find('resume-draft'),undefined);assert.equal(disconnected,false);
   ui.click('account-logout');ui.click('confirm-logout');await new Promise(resolve=>setImmediate(resolve));
   assert.equal(disconnected,true);assert.equal(ui.w.document.querySelector('[name="url"]'),null);ui.dom.window.close();
 });
@@ -197,10 +197,13 @@ test('successful visible menu and inventory changes do not open snackbars',()=>{
 });
 
 test('non-popover fallback places error feedback inside the active modal',async()=>{
-  const ui=setup();ui.click('nav','page','mine');ui.click('settings');ui.click('resume-draft');
+  const shared=C.seed(),ui=setup(null,null,{user:{id:'logout-error',nickname:'禾'},household:{id:'home',name:'家',invite:'CODE'},members:[],revision:1,snapshot:{state:shared,recipeData:{version:2,recipes:shared.recipes,evidence:{}}}});
+  await new Promise(resolve=>setImmediate(resolve));
+  ui.w.AccountClient.logout=async()=>{throw Error('网络暂不可用');};
+  ui.click('nav','page','mine');ui.click('settings');ui.click('account-logout');ui.click('confirm-logout');
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(ui.w.document.querySelector('#toast').parentNode,ui.w.document.querySelector('#sheet'));
-  assert.equal(ui.w.document.querySelector('#toast').hidden,false);assert.match(ui.w.document.querySelector('#toast').textContent,/没有未完成/);ui.dom.window.close();
+  assert.equal(ui.w.document.querySelector('#toast').hidden,false);assert.match(ui.w.document.querySelector('#toast').textContent,/网络暂不可用/);ui.dom.window.close();
 });
 
 test('native API endpoint comes from the bundle and ignores the old editable override',()=>{
@@ -346,4 +349,83 @@ test('one complete recipe is one portion; legacy draft quantities and locked mea
   assert.equal(recipes.find(row=>row.id==='demo-pepper').servings,1);assert.equal(state.meal.selections[0].servings,1.5);assert.deepEqual(C.needsFor(C.draftDishes(state)).map(row=>row.required),oldAmounts);
   const restored=setup(state);restored.click('nav','page','meal');assert.equal(restored.saved().state.meal.selections[0].servings,1.5);restored.dom.window.close();ui.dom.window.close();
   C.lock(initial);const frozen=C.clone(initial.meal),locked=setup(initial);locked.click('nav','page','meal');assert.deepEqual(locked.saved().state.meal,frozen);locked.dom.window.close();
+});
+
+test('storage spaces sit side by side, each opening its own settings and remembering the chosen space',async()=>{
+  const ui=setup(C.seed()),panels=()=>[...ui.w.document.querySelectorAll('.space-panel')];
+  assert.equal(panels().length,2);assert.ok(panels()[0].classList.contains('active'));assert.equal(ui.w.document.querySelector('[data-space-swipe]'),null);
+  panels()[1].querySelector('[data-action="layout"]').click();assert.equal(ui.w.document.querySelector('[name="name"]').value,'料理橱柜');ui.click('close');
+  const search=ui.w.document.querySelector('#stock-search');ui.click('space','index','1');await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(ui.saved().state.spaceIndex,1);assert.ok(panels()[1].classList.contains('active'));
+  assert.equal(ui.w.document.querySelector('#stock-search'),search,'patching keeps the same search field');
+  ui.click('nav','page','recipes');ui.click('nav','page','kitchen');await new Promise(resolve=>setImmediate(resolve));assert.ok(panels()[1].classList.contains('active'));ui.dom.window.close();
+});
+test('generation history lists open work first with dish names, sources and plain statuses',async()=>{
+  const shared=C.seed(),now=Date.now()/1000,ui=setup(null,null,{user:{id:'history-user',nickname:'禾',avatar:''},household:{id:'history-home',name:'家',invite:'CODE'},members:[],revision:1,snapshot:{state:shared,recipeData:{version:2,recipes:shared.recipes,evidence:{}}}});
+  await new Promise(resolve=>setImmediate(resolve));
+  ui.w.JobsClient.list=async()=>({jobs:[
+    {id:'saved',kind:'text',status:'succeeded',createdAt:now-300000,title:'家常晚饭',creator:'禾',recipes:[{id:'demo-tomato',name:'番茄炒蛋'}]},
+    {id:'ready',kind:'link',status:'succeeded',createdAt:now,title:'小红书链接',creator:'小鱼',recipes:[{id:'a',name:'可乐鸡翅'},{id:'b',name:'蒜蓉西兰花'},{id:'c',name:'番茄牛腩'}]},
+    {id:'running',kind:'link',status:'running',createdAt:now,title:'抖音链接',creator:'禾',recipes:[]}]});
+  ui.click('nav','page','recipes');ui.click('jobs');await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(ui.w.document.querySelector('#sheet-title').textContent,'生成记录');
+  assert.deepEqual([...ui.w.document.querySelectorAll('.job-group-title h3')].map(row=>row.textContent),['等你处理','最近的记录']);
+  const rows=[...ui.w.document.querySelectorAll('.job-row')].map(row=>[row.dataset.id,row.querySelector('strong').textContent,row.querySelector('.job-status').textContent.trim()]);
+  assert.deepEqual(rows,[['ready','可乐鸡翅、蒜蓉西兰花 等3道','待确认'],['running','抖音链接','整理中'],['saved','番茄炒蛋','已收藏']]);
+  assert.match(ui.w.document.querySelector('.job-row[data-id="ready"] small').textContent,/小红书链接 · 小鱼 · 今天/);ui.dom.window.close();
+});
+test('the system back gesture closes an open sheet, and closing a sheet releases its history entry',async()=>{
+  const ui=setup(C.seed()),sheet=ui.w.document.getElementById('sheet');
+  ui.click('stock','id','egg');assert.equal(sheet.open,true);assert.equal(ui.w.history.state?.sheet,true);
+  ui.w.history.back();await new Promise(resolve=>setTimeout(resolve,20));assert.equal(sheet.open,false);assert.equal(ui.w.history.state,null);
+  ui.click('stock','id','egg');ui.click('stock-add');assert.equal(ui.w.history.length,2,'a replaced sheet keeps one entry');
+  ui.click('close');await new Promise(resolve=>setTimeout(resolve,20));assert.equal(sheet.open,false);assert.equal(ui.w.history.state,null);ui.dom.window.close();
+});
+
+test('sticky bars stay above Konsta buttons, whose z-index is contained by their list',()=>{
+  const css=fs.readFileSync(path.join(__dirname,'../web/ui/konsta-app.css'),'utf8');
+  assert.match(css,/\.recipe-list,\s*\.generated-recipes\s*\{\s*isolation:\s*isolate/);
+  for(const name of ['sticky-meal-link','generation-actions'])assert.ok(Number(css.match(new RegExp(String.raw`\.${name}\s*\{[^}]*z-index:\s*(\d+)`))[1])>10,name);
+});
+
+test('seasonings sit in their own group, switch status in place and feed the shopping list',async()=>{
+  const ui=setup();ui.click('nav','page','recipes');ui.click('pick','id','demo-pepper');ui.click('pick','id','demo-tomato');ui.click('nav','page','meal');
+  assert.ok(ui.w.document.querySelector('.staple-chip'),'draft chips mark seasonings');ui.click('lock');
+  const staples=()=>Object.fromEntries([...ui.w.document.querySelectorAll('.staple-row')].map(row=>[row.querySelector('strong').textContent,row.querySelector('[aria-pressed="true"]')?.textContent || '']));
+  assert.deepEqual(staples(),{生抽:'快没了',盐:'有'});
+  assert.ok(![...ui.w.document.querySelectorAll('[data-swipe]')].some(row=>/生抽|盐/.test(row.textContent)),'seasonings are not swiped');
+  const shopping=()=>[...ui.w.document.querySelectorAll('.shopping-card li')].map(row=>row.textContent);
+  assert.ok(shopping().includes('生抽快用完了'));assert.ok(shopping().includes('青椒150克'));
+  assert.match(ui.w.document.querySelector('.section-label span').textContent,/已备 2 \/ 6/);
+  ui.click('staple-status','status','out');assert.equal(ui.saved().state.stocks.find(row=>row.name==='生抽').status,'out');
+  assert.ok(shopping().includes('生抽用完了'));assert.match(ui.w.document.querySelector('.section-label span').textContent,/已备 1 \/ 6/);
+  let copied='';ui.w.navigator.clipboard={writeText:async text=>{copied=text;}};ui.click('copy-shopping');await new Promise(resolve=>setImmediate(resolve));
+  assert.match(copied,/^要买：生抽（用完了）、.*青椒（150克）/);
+  ui.click('begin');ui.click('finish');assert.equal(ui.saved().state.stocks.find(row=>row.name==='生抽').quantity,0,'staples are never deducted');ui.dom.window.close();
+});
+test('the kitchen adds a seasoning by status and can stop counting an existing food',()=>{
+  const ui=setup();ui.click('add-stock');
+  const tracking=ui.w.document.querySelector('[name="tracking"]');tracking.value='status';tracking.dispatchEvent(new ui.w.Event('change',{bubbles:true}));
+  assert.equal(ui.w.document.querySelector('#stock-quantity-row').hidden,true);
+  ui.submit({name:'蚝油',location:'cupboard:0'});const oyster=ui.saved().state.stocks.find(row=>row.name==='蚝油');
+  assert.deepEqual([oyster.tracking,oyster.status,oyster.space,oyster.zone],['status','full','cupboard',0]);
+  assert.match(ui.w.document.querySelector('#screen').textContent,/常用调味.*查看全部 · 4项/,'fourth item on the seasoning shelf');
+  ui.click('stock','id','rice');ui.click('stock-status','id','rice');
+  const rice=ui.saved().state.stocks.find(row=>row.id==='rice');assert.deepEqual([rice.tracking,rice.quantity],['status',0]);
+  assert.ok(ui.w.document.querySelector('.staple-status-large'));ui.click('stock-status','status','low');
+  assert.equal(ui.saved().state.stocks.find(row=>row.id==='rice').status,'low');ui.dom.window.close();
+});
+
+test('an estimated low bottle is flagged in the meal, the shopping list and the kitchen',()=>{
+  const initial=C.seed();Object.assign(initial.stocks.find(row=>row.name==='生抽'),{status:'full',uses:4,bottles:[5],closed:false});
+  initial.stocks.push({id:'oil-bottle',name:'食用油',quantity:800,unit:'毫升',space:null,zone:0});
+  initial.recipes.find(row=>row.id==='demo-pepper').ingredients.push({name:'食用油',quantity:1,unit:'勺'});
+  const ui=setup(initial);assert.match(ui.w.document.querySelector('#screen').textContent,/生抽可能快用完/);
+  ui.click('nav','page','recipes');ui.click('pick','id','demo-pepper');ui.click('nav','page','meal');ui.click('lock');
+  const row=name=>[...ui.w.document.querySelectorAll('.staple-row')].find(item=>item.querySelector('strong').textContent.startsWith(name));
+  assert.match(row('生抽').textContent,/估计快用完.*这瓶已做 4 顿，前几瓶平均 5 顿/);assert.equal(row('生抽').querySelector('[aria-pressed="true"]').textContent,'快没了');
+  assert.ok([...ui.w.document.querySelectorAll('.shopping-card li')].some(item=>item.textContent==='生抽估计快用完了'));
+  assert.match(row('食用油').textContent,/家里记了 800毫升/);assert.equal(row('食用油').querySelector('[data-status="low"]').dataset.stockId,'oil-bottle');
+  ui.click('staple-status','status','full');const soy=ui.saved().state.stocks.find(item=>item.name==='生抽');
+  assert.deepEqual([soy.status,soy.snooze],['full',6]);assert.doesNotMatch(row('生抽').textContent,/估计快用完/);ui.dom.window.close();
 });

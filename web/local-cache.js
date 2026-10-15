@@ -1,4 +1,4 @@
-/* Account-scoped IndexedDB copies and drafts. Never a credential store. */
+/* Account-scoped IndexedDB copies. Never a credential store. */
 (() => {
   let database,tail=Promise.resolve();const forgotten=new Set();
   const LAST='together-last-cached-account';
@@ -6,7 +6,7 @@
     if(!window.indexedDB)return Promise.resolve(null);
     if(!database)database=new Promise((resolve,reject)=>{
       const request=window.indexedDB.open('together-kitchen-local',2);
-      request.onupgradeneeded=()=>{for(const name of ['accounts','drafts','assets'])if(!request.result.objectStoreNames.contains(name))request.result.createObjectStore(name);};
+      request.onupgradeneeded=()=>{for(const name of ['accounts','assets'])if(!request.result.objectStoreNames.contains(name))request.result.createObjectStore(name);};
       request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
     });
     return database;
@@ -36,7 +36,8 @@
     async forgetAccount(id) {
       forgotten.add(id);
       await operation('accounts',id,undefined,true);
-      await operation('drafts',id,undefined,true);
+      // Older clients left form drafts here; only clear them during account logout.
+      const db=await open();if(db?.objectStoreNames.contains('drafts'))await operation('drafts',id,undefined,true);
       const task=tail.catch(()=>{}).then(async()=>{
         const db=await open();if(!db)return;
         await new Promise((resolve,reject)=>{
@@ -47,9 +48,6 @@
       });tail=task;await task;
       if(localStorage.getItem(LAST)===id)localStorage.removeItem(LAST);
     },
-    saveDraft(owner,draft) {return operation('drafts',owner,{...draft,savedAt:Date.now()});},
-    readDraft(owner) {return operation('drafts',owner);},
-    removeDraft(owner) {return operation('drafts',owner,undefined,true);},
     readAsset(owner,url) {return operation('assets',owner+'|'+url);},
     saveAsset(owner,url,blob) {return forgotten.has(owner)?Promise.resolve(null):operation('assets',owner+'|'+url,blob);}
   };

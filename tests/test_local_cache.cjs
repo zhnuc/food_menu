@@ -14,13 +14,10 @@ test('IndexedDB household copies survive client restart and stay account scoped'
   await restarted.cache.saveAccount(account('alice'));assert.equal((await restarted.cache.restoreAccount()).user.id,'alice');
   assert.deepEqual([...first.storage.keys()],['together-last-cached-account']);
 });
-test('drafts preserve input order and account clearing cannot resurrect pending writes',async()=>{
+test('account clearing cannot resurrect pending writes',async()=>{
   const {cache}=createCache();
-  await cache.saveDraft('alice',{steps:['第一步','第二步'],ingredients:[{name:'鸡蛋',quantity:''}]});
-  assert.deepEqual(Array.from((await cache.readDraft('alice')).steps),['第一步','第二步']);
-  assert.equal(await cache.readDraft('bob'),null);
   const pending=cache.saveAccount(account('alice'));const clearing=cache.forgetAccount('alice');
-  await Promise.all([pending,clearing]);assert.equal(await cache.restoreAccount(),null);assert.equal(await cache.readDraft('alice'),null);
+  await Promise.all([pending,clearing]);assert.equal(await cache.restoreAccount(),null);
 });
 test('private images are account scoped and removed together with account data',async()=>{
   const {cache}=createCache();const image=new Blob(['private'],{type:'image/jpeg'});

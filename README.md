@@ -40,7 +40,7 @@ services/AIClient2API/    独立Antigravity网关：授权刷新、Clash代理�
 run.py                   一条命令启动后端和网关
 ```
 
-默认本机数据保存在 `.data/accounts.sqlite3`；正式环境配置 `DATABASE_URL` 使用 PostgreSQL。API 和 worker 分开运行，实体局部更新、幂等业务回执和家庭权限在服务器处理。客户端 IndexedDB 保存菜谱、记录、账号范围图片副本与草稿。部署、私有备份和原生 App 构建见 [部署说明](docs/deployment.md)。
+默认本机数据保存在 `.data/accounts.sqlite3`；正式环境配置 `DATABASE_URL` 使用 PostgreSQL。API 和 worker 分开运行，实体局部更新、幂等业务回执和家庭权限在服务器处理。客户端 IndexedDB 保存菜谱、记录、账号范围图片副本。部署、私有备份和原生 App 构建见 [部署说明](docs/deployment.md)。
 
 ## 账号与家庭
 

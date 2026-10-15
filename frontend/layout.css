@@ -37,7 +37,7 @@ a { color: var(--primary); }
 .brand-mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 13px; background: var(--container); color: var(--primary); font-size: 27px; flex-shrink: 0; }
 .role-control { width: 148px; }
 .role-control button { height: 40px !important; font-size: 13px !important; min-width: 64px !important; white-space: nowrap; }
-#screen { padding: 20px; outline: none; }
+#screen { --gutter: 20px; padding: 20px var(--gutter); outline: none; }
 .page-enter { animation: arrive .18s ease; }
 .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 2px 0 24px; }
 .page-heading > div { min-width: 0; }
@@ -54,7 +54,6 @@ p { margin: 0 0 12px; }
 .button-row > * { flex: 1; min-width: 0; }
 .button-row .button-primary { margin: 0; }
 .text-link { width: auto !important; padding: 8px 0 !important; height: auto !important; min-height: 40px; font-size: 13px !important; justify-content: flex-start !important; }
-.count-note { color: var(--muted); font-size: 12px; white-space: nowrap; flex-shrink: 0; }
 .hint { color: var(--muted); font-size: 13px; line-height: 1.8; margin: 16px 0; }
 .section-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 28px 0 14px; }
 .section-label h2 { font-size: 18px; }
@@ -72,7 +71,7 @@ p { margin: 0 0 12px; }
 .space-tabs button.active { border-color: transparent; background: var(--container); color: var(--ink); font-weight: 500; }
 .space-add { display: grid; place-items: center; min-width: 44px; width: 44px; padding: 8px !important; }
 .space-add .icon { width: 21px; height: 21px; }
-.fridge { border-radius: 24px; background: var(--surface-2); padding: 18px 12px 12px; border: 1px solid var(--line); touch-action: pan-y; }
+.fridge { border-radius: 24px; background: var(--surface-2); padding: 18px 12px 12px; border: 1px solid var(--line); }
 .fridge-top { display: flex; justify-content: space-between; align-items: center; padding: 0 6px 16px; gap: 12px; }
 .fridge-top strong { font-size: 17px; font-weight: 500; }
 .fridge-vents { display: flex; gap: 4px; }
@@ -114,6 +113,17 @@ p { margin: 0 0 12px; }
 .space-dots { display: flex; gap: 5px; }
 .space-dots i { width: 5px; height: 5px; border-radius: 5px; background: var(--line); }
 .space-dots i.active { width: 14px; background: var(--primary); }
+/* Spaces sit side by side and scroll natively. Snap stops make a swipe land on
+ * exactly one space; the gutter bleed lets the neighbour peek in while moving. */
+.space-carousel { display: flex; align-items: stretch; gap: 12px; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter) 2px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); scrollbar-width: none; }
+.space-carousel::-webkit-scrollbar { display: none; }
+.space-carousel.is-dragging { scroll-snap-type: none; cursor: grabbing; user-select: none; }
+.space-panel { display: flex; flex-direction: column; flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; transition: opacity .25s ease; }
+.space-panel:not(.active) { opacity: .5; }
+.space-panel .fridge { display: flex; flex-direction: column; flex: 1; }
+.space-panel .compartments { flex: 1; }
+.space-tabs button { transition: background-color .2s, color .2s, border-color .2s; }
+.space-dots i { transition: width .25s ease, background-color .25s ease; }
 .idea-banner { display: flex; align-items: center; gap: 12px; width: 100%; padding: 18px 16px; border: 0; border-radius: 20px; background: var(--container); color: var(--ink); text-align: left; }
 .idea-mark { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--surface); color: var(--primary); flex-shrink: 0; }
 .idea-banner > span:nth-child(2) { flex: 1; min-width: 0; }
@@ -124,6 +134,17 @@ p { margin: 0 0 12px; }
 .recipe-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 20px; }
 .recipe-tools button { width: auto !important; gap: 8px; padding: 0 16px !important; font-size: 14px !important; height: 44px !important; }
 .recipe-tools .icon { width: 20px; height: 20px; }
+.history-button { position: relative; overflow: visible !important; }
+.history-dot { position: absolute; top: 7px; right: 9px; width: 9px; height: 9px; border-radius: 50%; background: #d08a1c; box-shadow: 0 0 0 2px var(--surface); }
+.list-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0 2px 12px; font-size: 12px; color: var(--muted); }
+.list-heading > span:first-child { font-size: 15px; font-weight: 600; color: var(--ink); }
+.recipe-card[data-action] { cursor: pointer; transition: transform .15s ease, box-shadow .2s ease; }
+.recipe-card[data-action]:active { transform: scale(.985); }
+.recipe-card.picked { box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 45%, transparent); }
+.sync-status { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0 0 16px; padding: 8px 14px; border-radius: 14px; background: var(--surface-1); }
+.sync-action { min-height: 36px; padding: 6px 0; border: 0; background: none; color: var(--primary); font-size: 13px; font-weight: 500; }
+/* Konsta buttons carry z-index 10; keep them inside their list so sticky bars stay on top. */
+.recipe-list, .generated-recipes { isolation: isolate; }
 .recipe-list { display: flex; flex-direction: column; gap: 14px; }
 .recipe-card { position: relative; display: flex !important; align-items: center; gap: 14px; padding: 14px !important; margin: 0 !important; border-radius: 20px !important; min-height: 142px; }
 .recipe-art { width: 92px; height: 108px; flex-shrink: 0; overflow: hidden; border-radius: 14px; background: #d9e8c8; display: grid; place-items: center; }
@@ -142,7 +163,7 @@ p { margin: 0 0 12px; }
 .pick-button { position: absolute !important; right: 10px; top: 48px; width: 40px !important; height: 40px !important; min-width: 40px !important; padding: 0 !important; }
 .pick-button .icon { width: 20px; height: 20px; }
 .pick-button.picked { background: var(--primary) !important; color: white !important; }
-.sticky-meal-link { display: flex; align-items: center; gap: 12px; background: var(--container); border-radius: 20px; padding: 16px; margin-top: 24px; }
+.sticky-meal-link { position: sticky; bottom: calc(92px + env(safe-area-inset-bottom,0px)); z-index: 15; box-shadow: 0 10px 28px #1b2e1f24; display: flex; align-items: center; gap: 12px; background: var(--container); border-radius: 20px; padding: 16px; margin-top: 24px; }
 .sticky-meal-link > div { flex: 1; min-width: 0; }
 .sticky-meal-link strong { display: block; font-size: 14px; font-weight: 500; }
 .sticky-meal-link small { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
@@ -191,6 +212,49 @@ p { margin: 0 0 12px; }
 .ready-row { display: flex; align-items: center; gap: 10px; padding: 16px 0; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--muted); }
 .ready-row > span { flex: 1; color: var(--ink); }
 .ready-row .icon { color: var(--primary); width: 20px; height: 20px; }
+/* Meal progress: where this meal is between menu and table. */
+.meal-steps { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; list-style: none; padding: 0; margin: -10px 0 22px; }
+.meal-steps li { position: relative; padding-top: 10px; font-size: 12px; color: var(--muted); text-align: center; }
+.meal-steps li::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; border-radius: 4px; background: var(--surface-2); }
+.meal-steps li.done::before, .meal-steps li.current::before { background: var(--primary); }
+.meal-steps li.current { color: var(--primary); font-weight: 600; }
+.menu-dish { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; overflow: hidden; background: var(--surface-2); flex-shrink: 0; }
+.menu-dish img { width: 100%; height: 100%; object-fit: cover; }
+.menu-dish img.dish-illustration { object-fit: contain; padding: 2px; }
+.row-actions .prepare-right:only-child { font-weight: 500 !important; }
+/* Shopping gaps for this meal. */
+.shopping-card { margin: 18px 0; padding: 14px 16px; border-radius: 20px; background: #f7eccf; }
+.shopping-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.shopping-heading h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; color: #5c4510; }
+.shopping-heading .icon { width: 20px; height: 20px; }
+.shopping-copy { min-height: 36px; padding: 6px 12px; border: 0; border-radius: 16px; background: #fffaf0; color: #6e5212; font-size: 13px; font-weight: 500; }
+.shopping-card ul { list-style: none; margin: 10px 0 0; padding: 0; }
+.shopping-card li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px dashed #e2cf9f; font-size: 14px; }
+.shopping-card li small { font-size: 12px; color: #7a6230; white-space: nowrap; }
+.shopping-card li.tone-out small, .shopping-card li.tone-missing small { color: #8c3d2b; }
+/* Pantry staples: tracked by whether they are there, not by amount. */
+.staple-list { display: flex; flex-direction: column; gap: 8px; }
+.staple-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 18px; background: var(--surface-1); }
+.staple-row.is-out, .staple-row.is-missing { background: #f8e4dd; }
+.staple-row.is-low { background: #f7eccf; }
+.staple-copy { flex: 1; min-width: 0; }
+.staple-copy strong { display: block; font-size: 15px; font-weight: 500; }
+.staple-copy small { display: block; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.staple-status { display: flex; flex-shrink: 0; padding: 3px; border-radius: 14px; background: var(--surface); }
+.staple-status button { min-width: 40px; min-height: 34px; padding: 4px 8px; border: 0; border-radius: 11px; background: transparent; color: var(--muted); font-size: 12px; }
+.staple-status button[aria-pressed="true"] { background: var(--primary); color: var(--surface); font-weight: 500; }
+.staple-row.is-low .staple-status button[aria-pressed="true"] { background: #b07a17; }
+.staple-row.is-out .staple-status button[aria-pressed="true"] { background: #b0503a; }
+.staple-badge { flex-shrink: 0; font-size: 12px; color: var(--muted); }
+.chips > .staple-chip { opacity: .75; }
+.staple-guess { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 8px; background: #fffaf0; color: #8a6412; font-size: 11px; font-style: normal; font-weight: 500; vertical-align: 2px; }
+.staple-estimate { font-size: 13px; line-height: 1.7; color: #6e5212; background: #f7eccf; border-radius: 14px; padding: 10px 14px; margin: 8px 0 0; }
+.staple-status-large { width: 100%; margin: 4px 0 8px; padding: 4px; border-radius: 18px; background: var(--surface-2); }
+.staple-status-large button { flex: 1; min-height: 48px; border-radius: 14px; font-size: 15px; }
+.stock-mode-link { display: block; margin: 0 auto; }
+.food-tile.is-low small { color: #9a6a10; }
+.food-tile.is-low small::before, .food-tile.is-out small::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 5px 1px 0; border-radius: 50%; background: #c2861a; }
+.food-tile.is-out small::before { background: #c0563d; }
 .cooking-card { padding: 32px 22px !important; margin: 20px 0 !important; text-align: center; border-radius: 24px !important; }
 .cooking-card > .icon { width: 46px; height: 46px; color: var(--primary); margin: 0 auto 18px; }
 .cooking-card > p { font-size: 14px; color: var(--muted); line-height: 1.9; margin-top: 14px; }
@@ -241,6 +305,13 @@ dialog#sheet { scrollbar-width: none; }
 dialog#sheet::-webkit-scrollbar { display: none; width: 0; height: 0; }
 dialog::backdrop { background: #101e1250; backdrop-filter: blur(2px); }
 .sheet-handle { width: 32px; height: 4px; background: var(--line); border-radius: 3px; margin: 12px auto 2px; }
+/* Slide up on open; while the handle is dragged the sheet follows the finger, then springs back. */
+dialog#sheet[open] { animation: sheet-up .26s cubic-bezier(.2,.8,.2,1); transition: transform .22s ease; }
+dialog#sheet[open]::backdrop { animation: backdrop-in .26s ease; }
+dialog#sheet.is-dragging { transition: none; }
+.sheet-handle, .sheet-header { touch-action: none; }
+@keyframes sheet-up { from { transform: translateY(40%); opacity: .4; } }
+@keyframes backdrop-in { from { opacity: 0; } }
 .sheet-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px 4px; }
 .sheet-header h2 { font-size: 22px; }
 .close-button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--muted); font-size: 28px; flex-shrink: 0; }
@@ -327,9 +398,10 @@ dialog::backdrop { background: #101e1250; backdrop-filter: blur(2px); }
 .detail-title-row .recipe-art { width: 75px; height: 75px; }
 .detail-title-row .dish-plate { width: 58px; height: 58px; }
 .detail-title-row .dish-plate span { font-size: 29px; }
-.detail-steps { padding-left: 24px; margin: 24px 0; }
-.detail-steps li { padding: 0 0 16px 4px; line-height: 1.9; font-size: 15px; }
-.detail-steps li::marker { font-weight: 600; color: var(--primary); }
+/* Tailwind's preflight drops list numbers; steps get the same numbered badges as the review sheet. */
+.detail-steps { counter-reset: step; list-style: none; padding: 0; margin: 24px 0; }
+.detail-steps li { counter-increment: step; position: relative; padding: 0 0 16px 38px; line-height: 1.9; font-size: 15px; }
+.detail-steps li::before { content: counter(step); position: absolute; left: 0; top: 2px; width: 26px; height: 26px; border-radius: 50%; background: var(--container); color: var(--primary); font-size: 13px; font-weight: 600; line-height: 26px; text-align: center; }
 .source-detail { font-size: 13px; line-height: 1.8; margin-top: 24px; color: var(--muted); border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .source-detail summary { padding: 16px 0; color: var(--primary); cursor: pointer; }
 .source-detail strong { display: block; margin: 12px 0 6px; }
@@ -391,23 +463,77 @@ dialog::backdrop { background: #101e1250; backdrop-filter: blur(2px); }
 .muted { color: var(--muted); }
 .toast { position: fixed; top: auto; right: auto; bottom: calc(96px + env(safe-area-inset-bottom,0px)); left: 50%; margin: 0; border: 0; transform: translateX(-50%); width: calc(100% - 32px); max-width: 440px; display: flex; gap: 12px; justify-content: space-between; align-items: center; background: #26362b; color: #f0f7ed; border-radius: 16px; padding: 16px; box-shadow: 0 6px 25px #15201525; z-index: 100; font-size: 14px; }
 .toast::backdrop { background: transparent; pointer-events: none; }
-.generation-history { display: flex; align-items: center; gap: 6px; margin: -12px 0 16px auto; padding: 8px 0 8px 12px; background: none; border: 0; color: var(--primary); font-size: 13px; min-height: 40px; }
-.generation-notice { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; border: 0; border-radius: 20px; background: var(--container); color: var(--ink); padding: 16px; margin: 0 0 16px; text-align: left; }
-.generation-notice small { display: block; color: var(--muted); margin-top: 4px; font-size: 12px; }
-.generation-progress { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 24px; color: var(--ink); }
+/* Generation: one tone language for the recipes banner, review sheet and history. */
+.generation-notice { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; border-radius: 20px; background: var(--container); color: var(--ink); padding: 14px 16px; margin: 0 0 16px; text-align: left; }
+.generation-notice > span:nth-child(2) { flex: 1; min-width: 0; }
+.generation-notice strong { display: block; font-size: 14px; font-weight: 600; }
+.generation-notice small { display: block; color: var(--muted); margin-top: 2px; font-size: 12px; }
+.generation-notice > .icon { width: 18px; height: 18px; color: var(--muted); }
+.generation-notice .generation-dot { margin-top: 0; }
+.generation-notice.is-running .generation-dot { animation: generation-pulse 1.5s ease-in-out infinite; }
+.generation-notice.is-ready, .generation-progress.is-ready { background: #f7eccf; }
+.generation-notice.is-failed, .generation-progress.is-failed { background: #f8e4dd; }
+.generation-notice.is-muted, .generation-progress.is-muted { background: var(--surface-2); }
+.generation-progress { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 16px; padding: 16px; border-radius: 20px; background: var(--container); color: var(--ink); }
 .generation-progress strong { font-size: 16px; font-weight: 600; }
-.generation-progress p { font-size: 13px; line-height: 1.7; color: var(--muted); margin: 5px 0 0; }
+.generation-progress p { font-size: 13px; line-height: 1.7; color: var(--muted); margin: 4px 0 0; }
 .generation-dot { width: 10px; height: 10px; flex-shrink: 0; border-radius: 50%; background: var(--primary); margin-top: 7px; }
+.is-ready .generation-dot { background: #c2861a; }
+.is-failed .generation-dot { background: #c0563d; }
+.is-muted .generation-dot { background: var(--muted); }
 .is-running .generation-dot { animation: generation-pulse 1.5s ease-in-out infinite; }
-.generated-recipe { border: 1px solid var(--line); border-radius: 22px; padding: 18px; margin-bottom: 16px; }
-.generated-recipe-heading { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
-.generated-recipe-heading img { object-fit: contain; flex-shrink: 0; }
-.generated-recipe h3 { font-size: 20px; margin: 0; }
-.generated-recipe ol { margin: 18px 0 0; padding-left: 22px; }
-.generated-recipe li { padding-left: 4px; margin-bottom: 10px; font-size: 14px; line-height: 1.8; }
-.generated-recipe li:last-child { margin-bottom: 0; }
-.generation-actions { position: sticky; bottom: 0; padding: 12px 0 2px; background: var(--surface); box-shadow: 0 -8px 12px var(--surface); }
-.generation-actions .text-link { margin: 8px 0 0; }
+.generation-bar { height: 4px; margin: -6px 4px 20px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.generation-bar span { display: block; width: 36%; height: 100%; border-radius: 4px; background: var(--primary); animation: generation-slide 1.4s ease-in-out infinite; }
+.generation-warning { font-size: 13px; line-height: 1.7; color: #6e5212; background: #f7eccf; border-radius: 14px; padding: 10px 14px; margin: 0 0 12px; }
+.generated-recipe { border: 1px solid var(--line); border-radius: 22px; padding: 16px; margin-bottom: 14px; background: var(--surface); }
+.generated-recipe-heading { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+.generated-recipe-heading > div { min-width: 0; }
+.generated-recipe-heading small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.generated-cover { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; overflow: hidden; background: #d9e8c8; flex-shrink: 0; }
+.generated-cover img { width: 100%; height: 100%; object-fit: cover; }
+.generated-cover img.dish-illustration { object-fit: contain; padding: 3px; }
+.generated-recipe h3 { font-size: 18px; margin: 0; overflow-wrap: anywhere; }
+.generated-steps { margin-top: 14px; border-top: 1px solid var(--line); }
+.generated-steps summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding-top: 6px; color: var(--primary); font-size: 13px; font-weight: 500; cursor: pointer; list-style: none; }
+.generated-steps summary::-webkit-details-marker { display: none; }
+.generated-steps summary::after { content: '展开'; color: var(--muted); font-weight: 400; }
+.generated-steps[open] summary::after { content: '收起'; }
+.generated-steps ol { counter-reset: step; list-style: none; margin: 6px 0 0; padding: 0; }
+.generated-steps li { counter-increment: step; position: relative; padding-left: 34px; margin-bottom: 10px; font-size: 14px; line-height: 1.8; }
+.generated-steps li::before { content: counter(step); position: absolute; left: 0; top: 2px; width: 24px; height: 24px; border-radius: 50%; background: var(--container); color: var(--primary); font-size: 12px; font-weight: 600; line-height: 24px; text-align: center; }
+.generated-steps li:last-child { margin-bottom: 4px; }
+.generation-actions { position: sticky; bottom: 0; z-index: 15; display: flex; flex-direction: column; gap: 8px; padding: 12px 0 2px; background: var(--surface); box-shadow: 0 -8px 12px var(--surface); }
+.generation-actions .button-primary { margin: 0; }
+.generation-actions .button-secondary { width: 100%; }
+.generation-link { min-height: 40px; padding: 8px; border: 0; background: none; color: var(--muted); font-size: 13px; }
+/* Generation history */
+.job-group-title { display: flex; justify-content: space-between; align-items: baseline; margin: 22px 2px 10px; }
+.job-group-title h3 { font-size: 14px; font-weight: 600; color: var(--muted); }
+.job-group-title span { font-size: 12px; color: var(--muted); }
+.job-list { display: flex; flex-direction: column; gap: 10px; }
+.job-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px; border: 0; border-radius: 18px; background: var(--surface-1); color: var(--ink); text-align: left; transition: background-color .15s; }
+.job-row:active { background: var(--surface-2); }
+.job-kind { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--container); color: var(--primary); flex-shrink: 0; }
+.job-kind .icon { width: 22px; height: 22px; }
+.job-kind.kind-image { background: #f0ddd1; color: #94502f; }
+.job-kind.kind-text { background: #ece0b5; color: #6e5212; }
+.job-kind.kind-ingredients { background: #dbe8cf; color: #3d6a2a; }
+.job-copy { flex: 1; min-width: 0; }
+.job-copy strong, .job-copy small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.job-copy strong { font-size: 15px; font-weight: 500; }
+.job-copy small { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.job-status { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 4px 10px; border-radius: 12px; background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 500; }
+.job-status i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: generation-pulse 1.5s ease-in-out infinite; }
+.job-status.tone-running { background: var(--container); color: var(--primary); }
+.job-status.tone-ready { background: #f7eccf; color: #6e5212; }
+.job-status.tone-failed { background: #f8e4dd; color: #8c3d2b; }
+.job-status.tone-done { background: transparent; color: var(--primary); }
+.jobs-empty { text-align: center; padding: 24px 8px 4px; }
+.jobs-empty .job-kind { width: 60px; height: 60px; border-radius: 20px; margin: 0 auto 14px; }
+.jobs-empty .job-kind .icon { width: 28px; height: 28px; }
+.jobs-empty h3 { font-size: 17px; }
+.jobs-empty p { font-size: 13px; line-height: 1.8; color: var(--muted); margin: 8px 0 18px; }
+@keyframes generation-slide { from { transform: translateX(-100%); } to { transform: translateX(280%); } }
 @keyframes generation-pulse { 50% { opacity: .3; } }
 .toast > button { background: none; border: 0; color: #bcecae; font-weight: 500; padding: 6px; flex-shrink: 0; }
 @keyframes arrive { from { opacity: .7; transform: translateY(4px); } to { opacity: 1; transform: none; } }
@@ -417,7 +543,7 @@ dialog::backdrop { background: #101e1250; backdrop-filter: blur(2px); }
   .household small { font-size: 11px; }
   .brand-mark { width: 32px; height: 36px; font-size: 25px; }
   .role-control { width: 140px; }
-  #screen { padding: 18px 16px; }
+  #screen { --gutter: 16px; padding: 18px var(--gutter); }
   .recipe-art { width: 76px; height: 102px; }
   .recipe-card { gap: 12px; padding: 12px !important; }
   .recipe-info h3 { font-size: 16px; }
@@ -432,7 +558,7 @@ dialog::backdrop { background: #101e1250; backdrop-filter: blur(2px); }
   .navbar-content { padding: 0 12px !important; }
   .household { gap: 6px !important; }
   .brand-mark { display: grid; width: 32px; height: 36px; }
-  #screen { padding: 18px 12px; }
+  #screen { --gutter: 12px; padding: 18px var(--gutter); }
   .space-tabs button { padding: 10px 12px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

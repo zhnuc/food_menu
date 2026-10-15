@@ -4,7 +4,38 @@ import { h, render } from 'vue';
 import { kApp, kProvider as kKonstaProvider, kNavbar, kButton, kCard, kChip,
   kSegmented, kSegmentedButton, kTabbar, kTabbarLink, kToolbarPane, kMenuList, kMenuListItem } from 'konsta/vue';
 import './theme.css';
+import KitchenPage from './pages/KitchenPage.vue';
+import RecipesPage from './pages/RecipesPage.vue';
+import MealPage from './pages/MealPage.vue';
+import MinePage from './pages/MinePage.vue';
+import JobsSheet from './sheets/JobsSheet.vue';
+import JobReview from './sheets/JobReview.vue';
+import StockSheet from './sheets/StockSheet.vue';
+import ZoneStocksSheet from './sheets/ZoneStocksSheet.vue';
+import RecipeSheet from './sheets/RecipeSheet.vue';
+import RecordSheet from './sheets/RecordSheet.vue';
+import ShareSheet from './sheets/ShareSheet.vue';
+import SettingsSheet from './sheets/SettingsSheet.vue';
+import FamilySheet from './sheets/FamilySheet.vue';
+import NoteSheet from './sheets/NoteSheet.vue';
+import AuthSheet from './sheets/AuthSheet.vue';
+import ProfileSheet from './sheets/ProfileSheet.vue';
+import JoinSheet from './sheets/JoinSheet.vue';
+import MoveSheet from './sheets/MoveSheet.vue';
+import ReduceSheet from './sheets/ReduceSheet.vue';
+import PrepareSheet from './sheets/PrepareSheet.vue';
+import RandomSheet from './sheets/RandomSheet.vue';
+import IdeasSheet from './sheets/IdeasSheet.vue';
+import RecipeEntrySheet from './sheets/RecipeEntrySheet.vue';
+import ImportSheet from './sheets/ImportSheet.vue';
+import GenerationSheet from './sheets/GenerationSheet.vue';
 
+// Migrated screens. Each receives a plain view model from the page controller;
+// buttons keep their data-action attributes, so actions still route through it.
+const views={kitchen:KitchenPage,recipes:RecipesPage,meal:MealPage,mine:MinePage,jobs:JobsSheet,'job-review':JobReview,
+  stock:StockSheet,'zone-stocks':ZoneStocksSheet,recipe:RecipeSheet,record:RecordSheet,share:ShareSheet,settings:SettingsSheet,family:FamilySheet,
+  note:NoteSheet,auth:AuthSheet,profile:ProfileSheet,join:JoinSheet,move:MoveSheet,reduce:ReduceSheet,prepare:PrepareSheet,random:RandomSheet,
+  ideas:IdeasSheet,'recipe-entry':RecipeEntrySheet,import:ImportSheet,generation:GenerationSheet};
 const provider=children=>h(kKonstaProvider,{theme:'material',dark:false,autoThemeDetection:false},{default:()=>children});
 const propsOf=node=>Object.fromEntries([...node.attributes].map(attr=>[attr.name,attr.name==='disabled'?true:attr.value]));
 const listOf=node=>[...node.childNodes].map(convert).filter(value=>value!==null);
@@ -35,9 +66,12 @@ function convert(node) {
   return h(tag,props,children());
 }
 function parse(html) {const template=document.createElement('template');template.innerHTML=html;return listOf(template.content);}
+// Hosts currently showing a component view, by component name.
+const mounted=new Map();
 function draw(host,content) {
   // These roots contain native forms managed by the page controller. Unmount
   // the whole region so partial search/progress updates cannot leave stale VNodes.
+  mounted.delete(host);
   render(null,host);
   host.replaceChildren();
   render(provider(h('div',{class:'ui-region'},content)),host);
@@ -57,6 +91,18 @@ render(h(kApp,{theme:'material',dark:false,safeAreas:false,class:'kitchen-app','
 
 window.KonstaUI={
   region(id,html) {const target=document.getElementById(id);if(target)draw(target,parse(html));},
+  // Unlike region(), a view patches the existing DOM: focus, scroll position,
+  // native scrolling and component state survive data refreshes. A new scene
+  // (another page, another job) mounts fresh and plays its entry animation.
+  view(id,name,props,scene=name,sync=null) {
+    const target=document.getElementById(id),component=views[name];if(!target || !component)return;
+    // String content may have been edited in place by the controller; never patch over it.
+    if(!mounted.has(target)){render(null,target);target.replaceChildren();}
+    mounted.set(target,name);
+    const content=h(component,{key:scene,...props});
+    const status=sync && h('p',{class:'hint sync-status',role:'status'},[sync.text,sync.action?h('button',{class:'sync-action','data-action':sync.action},sync.label):null]);
+    render(provider(h('div',{class:id==='sheet-body'?'sheet-content':'ui-region'},[id==='screen'?h('div',{key:scene,class:'page-enter'},[status,content]):content])),target);
+  },
   roles(role) {
     const target=document.getElementById('role-control');
     render(provider(h(kSegmented,{strong:true,rounded:true,'data-konsta':'segmented'},
