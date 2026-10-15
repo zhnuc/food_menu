@@ -9,6 +9,13 @@
   };
   const tidy = number => Math.round(number * 10000) / 10000;
   const foodName = name => ({西红柿:'番茄',马铃薯:'土豆'})[name.trim()] || name.trim();
+  // Pantry staples are tracked by whether they are there, not by amount: nobody
+  // measures what is left in the soy sauce bottle. Mirrored in kitchen_service.py.
+  const STAPLES = new Set(['盐','食盐','海盐','生抽','老抽','酱油','味极鲜','蚝油','醋','香醋','陈醋','米醋','白醋','糖','白糖','砂糖','冰糖','红糖','料酒','黄酒','油','食用油','植物油','花生油','菜籽油','橄榄油','香油','芝麻油','淀粉','玉米淀粉','生粉','水淀粉','胡椒粉','白胡椒粉','黑胡椒','黑胡椒粉','鸡精','味精','豆瓣酱','郫县豆瓣酱','辣椒油','红油','花椒','花椒粉','八角','桂皮','香叶','干辣椒','辣椒面','辣椒粉','孜然','孜然粉','五香粉','十三香','番茄酱','蜂蜜','白芝麻','芝麻','姜','生姜','姜片','姜丝','姜末','葱','小葱','香葱','大葱','葱花','葱段','蒜','大蒜','蒜瓣','蒜末','蒜蓉']);
+  const WATER = new Set(['水','清水','开水','温水','凉水','冰水','热水','凉白开']);
+  const STAPLE_STATES = ['full','low','out'];
+  const isStatus = stock => stock.tracking==='status';
+  const stapleName = name => STAPLES.has(foodName(String(name || '')));
   function amount(quantity, unit) {
     const units = {g:['克',1],kg:['克',1000],千克:['克',1000],ml:['毫升',1],升:['毫升',1000],颗:['个',1],枚:['个',1]};
     const [canonical, factor] = units[unit] || [unit,1];
@@ -22,7 +29,7 @@
   function seed() {
     return {version:1,role:'chef',page:'kitchen',spaceIndex:0,
       spaces:[{id:'fridge',name:'厨房冰箱',type:'fridge',layout:'four',zones:['冷藏上层','冷藏下层','冷冻左格','冷冻右格']},{id:'cupboard',name:'料理橱柜',type:'cupboard',layout:'two',zones:['常用调味','米面粮油']}],
-      stocks:[{id:'pork',name:'猪肉',quantity:500,unit:'克',space:'fridge',zone:2},{id:'tomato',name:'番茄',quantity:200,unit:'克',space:'fridge',zone:0},{id:'egg',name:'鸡蛋',quantity:6,unit:'个',space:'fridge',zone:1},{id:'broccoli',name:'西兰花',quantity:200,unit:'克',space:'fridge',zone:0},{id:'garlic',name:'蒜',quantity:20,unit:'克',space:'cupboard',zone:0},{id:'rice',name:'大米',quantity:800,unit:'克',space:'cupboard',zone:1}],
+      stocks:[{id:'pork',name:'猪肉',quantity:500,unit:'克',space:'fridge',zone:2},{id:'tomato',name:'番茄',quantity:200,unit:'克',space:'fridge',zone:0},{id:'egg',name:'鸡蛋',quantity:6,unit:'个',space:'fridge',zone:1},{id:'broccoli',name:'西兰花',quantity:200,unit:'克',space:'fridge',zone:0},{id:'garlic',name:'蒜',quantity:20,unit:'克',space:'cupboard',zone:0},{id:'rice',name:'大米',quantity:800,unit:'克',space:'cupboard',zone:1},{id:'salt',name:'盐',quantity:0,unit:'',tracking:'status',status:'full',space:'cupboard',zone:0,iconId:'salt'},{id:'soy-sauce',name:'生抽',quantity:0,unit:'',tracking:'status',status:'low',space:'cupboard',zone:0,iconId:'soy-sauce'}],
       recipes:demoRecipes(),meal:{id:uid(),status:'draft',selections:[],dishes:[],needs:[]},operations:[],records:[]};
   }
   function reserved(state, stockId, exceptId) {
@@ -33,8 +40,38 @@
     return tidy(state.operations.filter(op => op.mealId===state.meal.id && op.needId===needId && op.status==='active').reduce((sum,op) => sum + op.allocations.reduce((s,row) => s+row.quantity,0),0));
   }
   function remaining(state, need) {return need.required===null ? null : tidy(Math.max(0,need.required-allocations(state,need.id)));}
-  function ready(state, need) {return Boolean(need.declared || remaining(state,need)===0 && !need.unknown);}
-  function matching(state, need) {return state.stocks.filter(stock => foodName(stock.name)===need.name && stock.unit===need.unit);}
+  const water = need => WATER.has(need.name);
+  function statusStock(state, name) {return state.stocks.find(stock => isStatus(stock) && foodName(stock.name)===name);}
+  // A need is a staple when the kitchen tracks it by status, or when it is a
+  // pantry name the kitchen does not already count in the recipe's unit.
+  function staple(state, need) {
+    if(water(need)) return false;
+    return Boolean(statusStock(state,need.name)) || STAPLES.has(need.name) && !state.stocks.some(stock => !isStatus(stock) && foodName(stock.name)===need.name && stock.unit===need.unit);
+  }
+  // Staples learn how many meals a bottle lasts. Each finished meal that uses
+  // one counts once; from the second bottle on, a full one is estimated to be
+  // running low at 80% of the recent average, until someone says otherwise.
+  function estimate(stock) {
+    const bottles=stock.bottles || [],uses=stock.uses || 0;
+    const expected=bottles.length ? Math.round(bottles.reduce((sum,n) => sum+n,0)/bottles.length) : 0;
+    const low=stock.status==='full' && expected>0 && uses>=Math.max(1,Math.ceil(expected*8/10)) && uses>=(stock.snooze || 0);
+    return {uses,expected,low};
+  }
+  // How a staple need stands: its status stock (with the estimate applied), or,
+  // failing that, counted food of the same name in any unit that is not used up.
+  function stapleInfo(state, need) {
+    const stock=statusStock(state,need.name);
+    if(stock) {const guess=estimate(stock);return {status:guess.low ? 'low' : stock.status,estimated:guess.low,uses:guess.uses,expected:guess.expected,stock};}
+    const counted=state.stocks.find(row => !isStatus(row) && foodName(row.name)===need.name && available(state,row)>0);
+    return counted ? {status:'full',estimated:false,counted} : {status:'missing',estimated:false};
+  }
+  function stapleStatus(state, need) {return stapleInfo(state,need).status;}
+  function ready(state, need) {
+    if(water(need)) return true;
+    if(staple(state,need)) return Boolean(need.declared) || ['full','low'].includes(stapleStatus(state,need));
+    return Boolean(need.declared || remaining(state,need)===0 && !need.unknown);
+  }
+  function matching(state, need) {return state.stocks.filter(stock => !isStatus(stock) && foodName(stock.name)===need.name && stock.unit===need.unit);}
   function totalAvailable(state, need) {return tidy(matching(state,need).reduce((sum,stock) => sum+available(state,stock),0));}
   function requireDraft(state) {if(state.meal.status!=='draft') throw Error('这餐菜单已固定，点菜暂时收工啦');}
   function requireChef(state) {if(state.role!=='chef') throw Error('请切换到主厨来操作');}
@@ -86,6 +123,7 @@
     const need=findNeed(state,id);
     if(ready(state,need)) throw Error('这项已经准备好了');
     if(!['left','right'].includes(type)) throw Error('准备方式无效');
+    if(staple(state,need) || water(need)) throw Error('调料和常备只记有没有，不用记数量');
     const q=positive(value);
     if(type==='left' && need.required===null) throw Error('用量未写明，可以先标记已备好，不自动扣库存');
     const normalized=amount(q,type==='right' ? unit || need.unit || '克' : need.unit);
@@ -98,7 +136,7 @@
       let rest=normalized.quantity;
       for(const stock of matching(state,need)) {const take=Math.min(rest,available(state,stock));if(take>0) op.allocations.push({stockId:stock.id,quantity:take});rest=tidy(rest-take);if(!rest) break;}
     } else {
-      let stock=state.stocks.find(row => foodName(row.name)===need.name && row.unit===normalized.unit);
+      let stock=state.stocks.find(row => !isStatus(row) && foodName(row.name)===need.name && row.unit===normalized.unit);
       if(!stock) {stock={id:uid(),name:need.name,...(need.iconId?{iconId:need.iconId}:{}),quantity:0,unit:normalized.unit,space:null,zone:0};state.stocks.push(stock);}
       stock.quantity=tidy(stock.quantity+normalized.quantity);op.stockId=stock.id;
       const take=outstanding===null ? 0 : Math.min(normalized.quantity,outstanding);
@@ -129,6 +167,11 @@
     for(const [id,q] of used) {const stock=state.stocks.find(row => row.id===id);if(!stock || stock.quantity+0.00001<q) throw Error('库存记录发生变化，请先核对');}
     for(const [id,q] of used) {const stock=state.stocks.find(row => row.id===id);stock.quantity=tidy(stock.quantity-q);}
     const missing=state.meal.needs.filter(need => !ready(state,need)).map(need => need.name);
+    const counted=new Set();
+    for(const need of state.meal.needs) {
+      const stock=staple(state,need) && statusStock(state,need.name);
+      if(stock && stock.status!=='out' && !counted.has(stock.id)) {counted.add(stock.id);stock.uses=(stock.uses || 0)+1;}
+    }
     active.forEach(op => {op.status='consumed';});state.meal.status='done';
     const record={id:uid(),mealId:state.meal.id,at:new Date().toISOString(),dishes:clone(state.meal.dishes),unrecorded:missing,photo:null};
     state.records.unshift(record);return record;
@@ -143,10 +186,42 @@
     requireChef(state);
     const name=String(input.name || '').trim();if(!name) throw Error('填一下食材名字');
     const normalized=amount(positive(input.quantity),input.unit || '克');
-    let stock=state.stocks.find(row => row.name===name && row.unit===normalized.unit && row.space===input.space && row.zone===input.zone);
+    let stock=state.stocks.find(row => !isStatus(row) && row.name===name && row.unit===normalized.unit && row.space===input.space && row.zone===input.zone);
     if(stock) {stock.quantity=tidy(stock.quantity+normalized.quantity);if(input.iconId)stock.iconId=input.iconId;}
     else {stock={id:uid(),name,...(input.iconId?{iconId:input.iconId}:{}),...normalized,space:input.space || null,zone:input.zone || 0};state.stocks.push(stock);}
     return stock;
+  }
+  // New staples go to a seasoning shelf when the kitchen has one ("常用调味").
+  function seasoningShelf(state) {
+    for(const space of state.spaces) {const zone=space.zones.findIndex(name => /调|味|料/.test(name));if(zone>=0) return {space:space.id,zone};}
+    return {space:null,zone:0};
+  }
+  function setStapleStatus(state,input) {
+    requireChef(state);
+    if(!STAPLE_STATES.includes(input.status)) throw Error('请选择有、快没了或没了');
+    let stock;
+    if(input.stockId) {
+      stock=state.stocks.find(row => row.id===input.stockId);if(!stock) throw Error('找不到这份食材');
+      if(!isStatus(stock)) {
+        if(reserved(state,stock.id)) throw Error('这份食材正留给本餐，先撤销准备再改记法');
+        Object.assign(stock,{tracking:'status',quantity:0,unit:'',uses:0,bottles:[],closed:false});
+      }
+    } else {
+      const name=String(input.name || '').trim();if(!name) throw Error('填一下食材名字');
+      stock=statusStock(state,foodName(name));
+      if(!stock) {
+        const place=input.space!==undefined ? {space:input.space || null,zone:input.space ? input.zone || 0 : 0} : seasoningShelf(state);
+        stock={id:uid(),name,...(input.iconId?{iconId:input.iconId}:{}),quantity:0,unit:'',tracking:'status',uses:0,bottles:[],closed:false,...place};state.stocks.push(stock);
+      }
+    }
+    const before=stock.status,guess=estimate(stock);
+    if(input.status==='full') {
+      if(before==='low' || before==='out') {stock.uses=0;stock.closed=false;delete stock.snooze;}  // a new bottle
+      else if(guess.low) stock.snooze=guess.uses+Math.max(2,Math.ceil(guess.expected*2/10));  // "still plenty"
+    } else if(!stock.closed && (stock.uses || 0)>0) {
+      stock.bottles=[...(stock.bottles || []),stock.uses].slice(-3);stock.closed=true;  // how long this bottle lasted
+    }
+    stock.status=input.status;return stock;
   }
   function layoutZones(layout) {
     const rows={four:['左上','右上','左下','右下'],two:['上层','下层'],horizontal:['左侧','右侧']};
@@ -185,6 +260,7 @@
   }
   function reduceStock(state,id,value) {
     requireChef(state);const stock=state.stocks.find(row => row.id===id);if(!stock) throw Error('找不到这份食材');
+    if(isStatus(stock)) throw Error('这项只记有没有，可以直接改成快没了或没了');
     const q=positive(value);if(q>available(state,stock)+0.00001) throw Error('不能减少超过可用量的食材，本餐已留出的部分要从准备记录撤销');stock.quantity=tidy(stock.quantity-q);
   }
   function sample(recipes,count,lockedIds=[],random=Math.random) {
@@ -195,6 +271,6 @@
     for(let i=pool.length-1;i>0;i--) {const j=Math.floor(random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
     return [...locked,...pool.slice(0,target-locked.length)];
   }
-  const api={uid,seed,clone,foodName,amount,available,reserved,remaining,allocations,ready,matching,totalAvailable,toggleDish,setServings,needsFor,draftDishes,lock,prepare,declare,undo,begin,finish,cancel,newMeal,addStock,reduceStock,sample,layoutZones,setLayout,moveStock,updateSpace,deleteSpace};
+  const api={uid,seed,clone,foodName,amount,available,reserved,remaining,allocations,ready,matching,isStatus,stapleName,water,staple,stapleStatus,stapleInfo,estimate,setStapleStatus,totalAvailable,toggleDish,setServings,needsFor,draftDishes,lock,prepare,declare,undo,begin,finish,cancel,newMeal,addStock,reduceStock,sample,layoutZones,setLayout,moveStock,updateSpace,deleteSpace};
   if(typeof module!=='undefined') module.exports=api;else globalThis.KitchenCore=api;
 })();

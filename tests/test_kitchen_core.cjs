@@ -101,9 +101,31 @@ test('unknown quantities can be marked ready without deducting estimated grams',
   const before=C.clone(state.stocks);C.declare(state,salt.id);assert.equal(C.ready(state,salt),true);assert.deepEqual(state.stocks,before);
 });
 test('right on an unknown need records stock without guessing consumption',()=>{
-  const state=C.seed();C.toggleDish(state,'demo-tomato');C.lock(state);const salt=state.meal.needs.find(row=>row.name==='盐');
-  C.prepare(state,salt.id,'right',100,'克');assert.equal(state.stocks.find(row=>row.name==='盐').quantity,100);
-  C.declare(state,salt.id);C.begin(state);C.finish(state);assert.equal(state.stocks.find(row=>row.name==='盐').quantity,100);
+  const state=C.seed();state.recipes.find(row=>row.id==='demo-tomato').ingredients.push({name:'香菜',quantity:null,unit:'',pending:true});
+  C.toggleDish(state,'demo-tomato');C.lock(state);const herb=state.meal.needs.find(row=>row.name==='香菜');
+  C.prepare(state,herb.id,'right',100,'克');assert.equal(state.stocks.find(row=>row.name==='香菜').quantity,100);
+  C.declare(state,herb.id);C.begin(state);C.finish(state);assert.equal(state.stocks.find(row=>row.name==='香菜').quantity,100);
+});
+test('pantry staples are ready by status, never by amount, and water never needs preparing',()=>{
+  const state=C.seed();state.stocks=state.stocks.filter(row=>row.tracking!=='status');
+  state.recipes.find(row=>row.id==='demo-pepper').ingredients.push({name:'清水',quantity:200,unit:'毫升'});
+  C.toggleDish(state,'demo-pepper');C.lock(state);
+  const soy=state.meal.needs.find(row=>row.name==='生抽'),water=state.meal.needs.find(row=>row.name==='清水');
+  assert.ok(C.ready(state,water));assert.ok(C.staple(state,soy));assert.equal(C.stapleStatus(state,soy),'missing');assert.ok(!C.ready(state,soy));
+  assert.throws(()=>C.prepare(state,soy.id,'right',1,'勺'),/只记有没有/);
+  const stock=C.setStapleStatus(state,{name:'生抽',iconId:'soy-sauce',status:'low'});
+  assert.deepEqual([stock.tracking,stock.quantity,stock.unit,stock.space,stock.zone],['status',0,'','cupboard',0],'lands on the 常用调味 shelf');
+  assert.ok(C.ready(state,soy));C.setStapleStatus(state,{name:'生抽',status:'out'});assert.ok(!C.ready(state,soy));
+  assert.equal(state.stocks.filter(row=>row.name==='生抽').length,1);
+  assert.throws(()=>C.setStapleStatus(state,{name:'生抽',status:'half'}),/有、快没了或没了/);assert.throws(()=>C.reduceStock(state,stock.id,1),/只记有没有/);
+  assert.equal(C.matching(state,{name:'生抽',unit:''}).length,0,'status stock never takes allocations');
+});
+test('counted food converts to status tracking only when nothing is reserved',()=>{
+  const {state,need,stock}=meal();C.prepare(state,need.id,'left',300);
+  assert.throws(()=>C.setStapleStatus(state,{stockId:stock.id,status:'full'}),/先撤销准备/);
+  C.cancel(state);C.newMeal(state);C.setStapleStatus(state,{stockId:stock.id,status:'full'});
+  assert.deepEqual([stock.tracking,stock.quantity,stock.unit],['status',0,'']);
+  C.toggleDish(state,'demo-pepper');C.lock(state);assert.ok(C.ready(state,state.meal.needs.find(row=>row.name==='猪肉')));
 });
 test('manual reduction cannot consume food already reserved for this meal',()=>{
   const {state,need,stock}=meal();C.prepare(state,need.id,'left',300);assert.throws(()=>C.reduceStock(state,stock.id,250));
@@ -135,4 +157,24 @@ test('moving stock preserves its reservation, identity and eventual consumption'
   C.moveStock(state,id,null);assert.equal(stock.space,null);assert.equal(stock.zone,0);
   C.begin(state);C.finish(state);assert.equal(stock.quantity,200);assert.equal(stock.id,id);
   state.role='foodie';assert.throws(()=>C.moveStock(state,id,'fridge',0),/主厨/);
+});
+
+test('staples learn meals per bottle and estimate the next one is running low',()=>{
+  const state=C.seed(),soy=()=>state.stocks.find(row=>row.name==='生抽');
+  const cook=()=>{C.toggleDish(state,'demo-pepper');C.lock(state);C.begin(state);C.finish(state);C.newMeal(state);};
+  const need=()=>C.needsFor([{...state.recipes.find(row=>row.id==='demo-pepper'),targetServings:1}]).find(row=>row.name==='生抽');
+  C.setStapleStatus(state,{name:'生抽',status:'full'});assert.equal(soy().uses,0,'marking a low bottle full opens a new one');
+  for(let i=0;i<5;i++)cook();assert.equal(soy().uses,5);assert.equal(C.stapleInfo(state,need()).estimated,false,'no guess on the first bottle');
+  C.setStapleStatus(state,{name:'生抽',status:'low'});C.setStapleStatus(state,{name:'生抽',status:'out'});assert.deepEqual(soy().bottles,[5],'one bottle recorded once');
+  C.setStapleStatus(state,{name:'生抽',status:'full'});for(let i=0;i<3;i++)cook();assert.equal(C.stapleStatus(state,need()),'full');
+  cook();let info=C.stapleInfo(state,need());assert.deepEqual([info.status,info.estimated,info.uses,info.expected],['low',true,4,5]);assert.ok(C.ready(state,need()));
+  C.setStapleStatus(state,{name:'生抽',status:'full'});assert.equal(soy().snooze,6,'"still plenty" waits two more meals');
+  cook();assert.equal(C.stapleStatus(state,need()),'full');cook();assert.equal(C.stapleInfo(state,need()).estimated,true);
+  C.setStapleStatus(state,{name:'生抽',status:'low'});assert.deepEqual(soy().bottles,[5,6]);
+});
+test('a staple counted in another unit counts as there while some is left',()=>{
+  const state=C.seed();state.stocks=state.stocks.filter(row=>row.name!=='生抽');C.addStock(state,{name:'生抽',quantity:500,unit:'毫升',space:null,zone:0});
+  C.toggleDish(state,'demo-pepper');C.lock(state);const soy=state.meal.needs.find(row=>row.name==='生抽');
+  assert.ok(C.staple(state,soy));assert.equal(C.stapleStatus(state,soy),'full');assert.ok(C.ready(state,soy));
+  C.reduceStock(state,state.stocks.find(row=>row.name==='生抽').id,500);assert.equal(C.stapleStatus(state,soy),'missing');
 });

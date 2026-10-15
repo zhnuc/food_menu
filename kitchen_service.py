@@ -48,6 +48,28 @@ def food_name(value):
     return {'西红柿': '番茄', '马铃薯': '土豆'}.get(name, name)
 
 
+# Pantry staples are tracked by status ('full'/'low'/'out'), never by amount.
+# Mirrors STAPLES/WATER in web/kitchen-core.js; tests keep the two lists equal.
+STAPLES = frozenset('盐 食盐 海盐 生抽 老抽 酱油 味极鲜 蚝油 醋 香醋 陈醋 米醋 白醋 糖 白糖 砂糖 冰糖 红糖 料酒 黄酒 油 食用油 植物油 花生油 菜籽油 橄榄油 香油 芝麻油 淀粉 玉米淀粉 生粉 水淀粉 胡椒粉 白胡椒粉 黑胡椒 黑胡椒粉 鸡精 味精 豆瓣酱 郫县豆瓣酱 辣椒油 红油 花椒 花椒粉 八角 桂皮 香叶 干辣椒 辣椒面 辣椒粉 孜然 孜然粉 五香粉 十三香 番茄酱 蜂蜜 白芝麻 芝麻 姜 生姜 姜片 姜丝 姜末 葱 小葱 香葱 大葱 葱花 葱段 蒜 大蒜 蒜瓣 蒜末 蒜蓉'.split())
+WATER = frozenset('水 清水 开水 温水 凉水 冰水 热水 凉白开'.split())
+STAPLE_STATES = ('full', 'low', 'out')
+
+
+def is_status(stock):
+    return stock.get('tracking') == 'status'
+
+
+def status_stock(state, name):
+    return next((s for s in state['stocks'] if is_status(s) and food_name(s['name']) == name), None)
+
+
+def staple(state, need):
+    if need['name'] in WATER:
+        return False
+    return status_stock(state, need['name']) is not None or need['name'] in STAPLES and not any(
+        not is_status(s) and food_name(s['name']) == need['name'] and s['unit'] == need['unit'] for s in state['stocks'])
+
+
 def amount(value, unit):
     unit = text(unit, '单位', 20)
     canonical, factor = {'g': ('克', 1), 'kg': ('克', 1000), '千克': ('克', 1000),
@@ -85,7 +107,29 @@ def remaining(state, need):
     return number(max(0, need['required'] - allocated))
 
 
+def estimate(stock):
+    """Meals per bottle, learned: from the second bottle on, a full staple is
+    estimated low at 80% of the recent average (mirrors kitchen-core.js)."""
+    bottles, uses = stock.get('bottles') or [], stock.get('uses') or 0
+    expected = int(Decimal(sum(bottles)) / len(bottles) + Decimal('0.5')) if bottles else 0
+    low = stock['status'] == 'full' and expected > 0 and uses >= max(1, -(-expected*8 // 10)) and uses >= (stock.get('snooze') or 0)
+    return uses, expected, low
+
+
+def staple_status(state, need):
+    """The status stock with its estimate, else counted food of that name in any unit."""
+    stock = status_stock(state, need['name'])
+    if stock:
+        return 'low' if estimate(stock)[2] else stock['status']
+    counted = any(not is_status(s) and food_name(s['name']) == need['name'] and available(state, s) > 0 for s in state['stocks'])
+    return 'full' if counted else 'missing'
+
+
 def ready(state, need):
+    if need['name'] in WATER:
+        return True
+    if staple(state, need):
+        return bool(need.get('declared') or staple_status(state, need) in ('full', 'low'))
     return bool(need.get('declared') or remaining(state, need) == 0 and not need['unknown'])
 
 
@@ -202,6 +246,11 @@ def validate_bundle(bundle):
             find(cards, selection.get('recipeId'), '已选菜谱')
     for stock in stocks.values():
         number(stock['quantity'])
+        if stock.get('tracking') not in (None, 'status') or is_status(stock) and (stock.get('status') not in STAPLE_STATES or stock['quantity']):
+            raise KitchenError('常备食材状态不正确')
+        counts = [stock.get(key, 0) for key in ('uses', 'snooze')] + list(stock.get('bottles', []))
+        if not isinstance(stock.get('bottles', []), list) or len(stock.get('bottles', [])) > 3 or any(type(n) is not int or n < 0 for n in counts):
+            raise KitchenError('常备食材用量记录不正确')
     for op in state['operations']:
         if op.get('status') not in ('active', 'undone', 'released', 'consumed') or op.get('type') not in ('left', 'right'):
             raise KitchenError('准备记录状态不正确')
@@ -222,7 +271,7 @@ def validate_bundle(bundle):
                 raise KitchenError('准备分配量不能超过记录量')
             for allocation in op['allocations']:
                 stock = stocks[allocation['stockId']]
-                if food_name(stock['name']) != need['name'] or stock['unit'] != need['unit']:
+                if is_status(stock) or food_name(stock['name']) != need['name'] or stock['unit'] != need['unit']:
                     raise KitchenError('预留食材或单位与需求不一致')
     for stock in stocks.values():
         available(state, stock)
@@ -285,12 +334,14 @@ def apply(bundle, kind, payload, role, meal_id):
         direction = payload.get('direction')
         if direction not in ('left', 'right'):
             raise KitchenError('准备方式无效')
+        if staple(state, need) or need['name'] in WATER:
+            raise KitchenError('调料和常备只记有没有，不用记数量')
         q = number(payload.get('quantity'), True)
         q, unit = amount(q, (payload.get('unit') or need['unit'] or '克') if direction == 'right' else need['unit'] or '克')
         rest = remaining(state, need)
         if rest is not None and unit != need['unit']:
             raise KitchenError('请使用与需求相同的单位')
-        matches = [s for s in state['stocks'] if food_name(s['name']) == need['name'] and s['unit'] == unit]
+        matches = [s for s in state['stocks'] if not is_status(s) and food_name(s['name']) == need['name'] and s['unit'] == unit]
         op = {'id': uid(), 'mealId': meal['id'], 'needId': need['id'], 'type': direction,
               'quantity': q, 'status': 'active', 'allocations': [], 'stockId': None}
         if direction == 'left':
@@ -356,6 +407,12 @@ def apply(bundle, kind, payload, role, meal_id):
             stock['quantity'] = number(stock['quantity'] - sum(a['quantity'] for op in operations for a in op['allocations'] if a['stockId'] == stock['id']))
         record = {'id': uid(), 'mealId': meal['id'], 'at': datetime.now(timezone.utc).isoformat(),
                   'dishes': copy.deepcopy(meal['dishes']), 'unrecorded': [n['name'] for n in meal['needs'] if not ready(state, n)], 'photo': None}
+        counted = set()
+        for need in meal['needs']:
+            stock = staple(state, need) and status_stock(state, need['name'])
+            if stock and stock['status'] != 'out' and stock['id'] not in counted:
+                counted.add(stock['id'])
+                stock['uses'] = stock.get('uses', 0) + 1
         for op in operations:
             op['status'] = 'consumed'
         meal['status'] = 'done'
@@ -372,12 +429,48 @@ def apply(bundle, kind, payload, role, meal_id):
         if meal['status'] not in ('done', 'cancelled'):
             raise KitchenError('先完成或取消当前这餐', 409)
         state['meal'] = {'id': uid(), 'status': 'draft', 'selections': [], 'dishes': [], 'needs': []}
+    elif kind == 'stock.status':
+        status = payload.get('status')
+        if status not in STAPLE_STATES:
+            raise KitchenError('请选择有、快没了或没了')
+        if payload.get('stockId') is not None:
+            stock = find(state['stocks'], payload.get('stockId'), '这份食材')
+            if not is_status(stock):
+                if reserved(state, stock['id']):
+                    raise KitchenError('这份食材正留给本餐，先撤销准备再改记法', 409)
+                stock.update(tracking='status', quantity=0, unit='', uses=0, bottles=[], closed=False)
+        else:
+            name = text(payload.get('name'), '食材名字')
+            stock = status_stock(state, food_name(name))
+            if stock is None:
+                if 'space' in payload:
+                    space, zone = position(state, payload)
+                else:  # a seasoning shelf such as "常用调味", when the kitchen has one
+                    space, zone = next(((s['id'], i) for s in state['spaces'] for i, z in enumerate(s['zones']) if re.search('[调味料]', z)), (None, 0))
+                stock = {'id': uid(), 'name': name, 'quantity': 0, 'unit': '', 'tracking': 'status', 'space': space, 'zone': zone,
+                         'uses': 0, 'bottles': [], 'closed': False}
+                if payload.get('iconId'):
+                    stock['iconId'] = text(payload['iconId'], '图标编号', 120)
+                state['stocks'].append(stock)
+        before = stock.get('status')
+        uses, expected, low = estimate({**stock, 'status': before})
+        if status == 'full':
+            if before in ('low', 'out'):  # a new bottle
+                stock.update(uses=0, closed=False)
+                stock.pop('snooze', None)
+            elif low:  # "still plenty": ask again a little later
+                stock['snooze'] = uses + max(2, -(-expected*2 // 10))
+        elif not stock.get('closed') and uses:  # how many meals this bottle lasted
+            stock['bottles'] = (stock.get('bottles') or [])[-2:] + [uses]
+            stock['closed'] = True
+        stock['status'] = status
+        return stock
     elif kind in ('stock.add', 'stock.reduce', 'stock.move'):
         if kind == 'stock.add':
             name = text(payload.get('name'), '食材名字')
             q, unit = amount(number(payload.get('quantity'), True), payload.get('unit') or '克')
             space, zone = position(state, payload)
-            stock = next((s for s in state['stocks'] if (s['name'], s['unit'], s['space'], s['zone']) == (name, unit, space, zone)), None)
+            stock = next((s for s in state['stocks'] if not is_status(s) and (s['name'], s['unit'], s['space'], s['zone']) == (name, unit, space, zone)), None)
             if stock is None:
                 stock = {'id': uid(), 'name': name, 'unit': unit, 'quantity': 0, 'space': space, 'zone': zone}
                 state['stocks'].append(stock)
@@ -389,6 +482,8 @@ def apply(bundle, kind, payload, role, meal_id):
             if kind == 'stock.move':
                 stock['space'], stock['zone'] = position(state, payload)
             else:
+                if is_status(stock):
+                    raise KitchenError('这项只记有没有，可以直接改成快没了或没了')
                 q = number(payload.get('quantity'), True)
                 if q > available(state, stock) + .00001:
                     raise KitchenError('不能减少超过可用量的食材，请先撤销本餐预留')

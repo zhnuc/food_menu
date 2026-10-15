@@ -159,7 +159,7 @@ test('right can be repeated on previously unrecorded food: 200g then 100g',()=>{
   ui.click('nav','page','recipes');ui.click('pick','id','demo-pepper');ui.click('nav','page','meal');ui.click('lock');const id=JSON.stringify(['猪肉','克']);
   const right=()=>[...ui.w.document.querySelectorAll('[data-action="prepare"]')].find(element=>element.dataset.id===id&&element.dataset.type==='right').click();
   right();ui.submit({quantity:200,unit:'克'});assert.match(ui.w.document.body.textContent,/这餐已备 200克/);assert.match(ui.w.document.body.textContent,/100克/);
-  right();ui.submit({quantity:100,unit:'克'});assert.equal(ui.saved().state.operations.length,2);assert.equal(ui.w.document.querySelectorAll('[data-swipe]').length,2);ui.dom.window.close();
+  right();ui.submit({quantity:100,unit:'克'});assert.equal(ui.saved().state.operations.length,2);assert.equal(ui.w.document.querySelectorAll('[data-swipe]').length,1,'only 青椒 is left to swipe; 生抽 is a pantry staple');ui.dom.window.close();
 });
 test('actual pointer handlers open right for right swipe and left for left swipe',()=>{
   const ui=setup();ui.click('nav','page','recipes');ui.click('pick','id','demo-pepper');ui.click('nav','page','meal');ui.click('lock');

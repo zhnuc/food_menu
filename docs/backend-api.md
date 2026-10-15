@@ -54,6 +54,7 @@ role 是成员可切换的界面分工，不是管理员权限。美食家可点
 | stock.add | name, quantity, unit, space, zone；可选 iconId | 增加库存，位置空时留待安置 |
 | stock.reduce | stockId, quantity | 日常减少，不得减少预留部分 |
 | stock.move | stockId, space, zone | 移动位置，数量和预留保持 |
+| stock.status | status（full/low/out），加 stockId 或 name；可选 iconId、space、zone | 调料和常备只记有没有：按名字新建或更新（默认放进名字含“调/味/料”的分区）；对数量库存则改成只记有没有，有本餐预留时拒绝。常备项不参与左右滑记账，有或快没了即视为已备好，快没了和没了进入要买清单；清水等随手有的不需准备。常备项记录 uses（这瓶做过几顿，每顿完成时用到即加一）和 bottles（最近三瓶各做了几顿）：从第二瓶起，有的状态在 uses 达到平均值 80% 时按“快没了”显示并进入要买清单，点“有”则 snooze 推迟提醒；从快没了/没了改回有视为换新瓶。没有常备记录但家里有同名、按数量记且未用完的食材时，也视为有 |
 | space.create | name, type, layout, zones | 新增储物空间 |
 | space.update | spaceId, name, layout, zones | 重命名、改分区；减少分区时食材移入最后分区 |
 | space.delete | spaceId | 删除空间，食材留待安置，保留预留 |

@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 from accounts import Accounts, AccountError
-from kitchen_service import available, remaining
+from kitchen_service import available, ready, remaining, staple, staple_status
 
 
 def bundle(quantity=500):
@@ -20,7 +20,7 @@ def bundle(quantity=500):
         'meal': {'id':'meal-one','status':'draft','selections':[],'dishes':[],'needs':[]}},
         'recipeData': {'version':2, 'evidence':{}, 'recipes':[
             {'id':'pepper','name':'青椒炒肉','servings':1,
-             'ingredients':[{'name':'猪肉','quantity':300,'unit':'克'},{'name':'盐','quantity':None,'unit':'','pending':True}],
+             'ingredients':[{'name':'猪肉','quantity':300,'unit':'克'},{'name':'香菜','quantity':None,'unit':'','pending':True},{'name':'生抽','quantity':1,'unit':'勺'},{'name':'清水','quantity':200,'unit':'毫升'}],
              'steps':['炒熟'], 'evidenceIds':[]}]}}
 
 
@@ -56,7 +56,7 @@ class KitchenTests(unittest.TestCase):
         state=self.state();self.assertEqual(state['stocks'][0]['quantity'],500);self.assertEqual(available(state,state['stocks'][0]),200)
         self.command('meal.begin');record=self.command('meal.finish')['result'];self.command('meal.finish')
         self.assertEqual(self.state()['stocks'][0]['quantity'],200);self.assertEqual(len(self.state()['records']),1)
-        self.assertIn('+00:00',record['at']);self.assertIn('盐',record['unrecorded'])
+        self.assertIn('+00:00',record['at']);self.assertIn('香菜',record['unrecorded'])
 
     def test_right_does_not_use_existing_inventory(self):
         need=self.lock();self.prepare(need,'right',500)
@@ -94,8 +94,74 @@ class KitchenTests(unittest.TestCase):
     def test_unknown_needs_never_guess_consumption(self):
         self.lock();salt=self.state()['meal']['needs'][1]['id'];self.prepare(salt,'right',100)
         self.command('meal.declare',{'needId':salt});self.command('meal.begin');self.command('meal.finish')
-        self.assertEqual(next(s for s in self.state()['stocks'] if s['name']=='盐')['quantity'],100)
+        self.assertEqual(next(s for s in self.state()['stocks'] if s['name']=='香菜')['quantity'],100)
         self.assertEqual(self.state()['stocks'][0]['quantity'],500)
+
+    def test_staples_are_ready_by_status_and_water_never_needs_preparing(self):
+        self.lock();needs={n['name']:n for n in self.state()['meal']['needs']}
+        self.assertTrue(ready(self.state(),needs['清水']))
+        soy=needs['生抽'];self.assertTrue(staple(self.state(),soy));self.assertFalse(ready(self.state(),soy))
+        with self.assertRaises(AccountError):self.prepare(soy['id'],'right',1,'勺')
+        stock=self.command('stock.status',{'name':'生抽','iconId':'soy-sauce','status':'low'})['result']
+        self.assertEqual((stock['tracking'],stock['status'],stock['quantity'],stock['unit']),('status','low',0,''))
+        self.assertTrue(ready(self.state(),soy))
+        self.command('stock.status',{'name':'生抽','status':'out'});self.assertFalse(ready(self.state(),soy))
+        self.assertEqual(len([s for s in self.state()['stocks'] if s['name']=='生抽']),1)
+        with self.assertRaises(AccountError):self.command('stock.status',{'name':'生抽','status':'some'})
+        with self.assertRaises(AccountError):self.command('stock.reduce',{'stockId':stock['id'],'quantity':1})
+        self.command('meal.begin');record=self.command('meal.finish')['result']
+        self.assertIn('生抽',record['unrecorded']);self.assertNotIn('清水',record['unrecorded'])
+
+    def test_counted_stock_converts_to_status_only_when_not_reserved(self):
+        need=self.lock();self.prepare(need,'left',300)
+        with self.assertRaises(AccountError):self.command('stock.status',{'stockId':'pork','status':'full'})
+        self.command('meal.cancel');self.command('meal.new')
+        self.command('stock.status',{'stockId':'pork','status':'full'})
+        pork=self.state()['stocks'][0];self.assertEqual((pork['tracking'],pork['quantity'],pork['unit']),('status',0,''))
+        # Once tracked by status, a recipe amount of pork is a staple: no left/right accounting.
+        self.lock();self.assertTrue(ready(self.state(),self.state()['meal']['needs'][0]))
+
+    def test_a_staple_counted_in_the_recipe_unit_keeps_quantity_accounting(self):
+        self.command('stock.add',{'name':'生抽','quantity':500,'unit':'勺','space':None})
+        self.lock();soy=next(n for n in self.state()['meal']['needs'] if n['name']=='生抽')
+        self.assertFalse(staple(self.state(),soy));self.prepare(soy['id'],'left',1,'勺');self.assertTrue(ready(self.state(),soy))
+
+    def test_new_staples_land_on_a_seasoning_shelf(self):
+        self.command('space.create',{'name':'橱柜','type':'cupboard','layout':'two','zones':['米面','常用调味']})
+        stock=self.command('stock.status',{'name':'蚝油','status':'full'})['result']
+        shelf=self.state()['spaces'][1];self.assertEqual((stock['space'],stock['zone']),(shelf['id'],1))
+
+    def test_staple_lists_match_the_browser_core(self):
+        import re
+        from pathlib import Path
+        from kitchen_service import STAPLES, WATER
+        core=(Path(__file__).parents[1]/'web'/'kitchen-core.js').read_text(encoding='utf-8')
+        for name,expected in (('STAPLES',STAPLES),('WATER',WATER)):
+            items=re.search(r'const '+name+r" = new Set\(\[([^\]]*)\]\)",core)[1]
+            self.assertEqual(set(re.findall(r"'([^']+)'",items)),set(expected),name)
+
+    def test_staples_learn_meals_per_bottle_like_the_browser_core(self):
+        def cook():
+            self.command('meal.pick',{'recipeId':'pepper','selected':True})
+            for kind in ('meal.lock','meal.begin','meal.finish','meal.new'):self.command(kind)
+        soy=lambda:next(s for s in self.state()['stocks'] if s['name']=='生抽')
+        need={'name':'生抽','unit':'勺','required':1,'unknown':0,'id':'x'}
+        self.command('stock.status',{'name':'生抽','status':'full'})
+        for _ in range(5):cook()
+        self.command('stock.status',{'name':'生抽','status':'low'});self.command('stock.status',{'name':'生抽','status':'out'})
+        self.assertEqual(soy()['bottles'],[5])
+        self.command('stock.status',{'name':'生抽','status':'full'})
+        for _ in range(3):cook()
+        self.assertEqual(staple_status(self.state(),need),'full');cook();self.assertEqual(staple_status(self.state(),need),'low')
+        self.assertTrue(ready(self.state(),need))
+        self.command('stock.status',{'name':'生抽','status':'full'});self.assertEqual(soy()['snooze'],6)
+        cook();self.assertEqual(staple_status(self.state(),need),'full');cook();self.assertEqual(staple_status(self.state(),need),'low')
+        self.command('stock.status',{'name':'生抽','status':'low'});self.assertEqual(soy()['bottles'],[5,6])
+
+    def test_staple_counted_in_another_unit_is_there_while_some_is_left(self):
+        self.command('stock.add',{'name':'生抽','quantity':500,'unit':'毫升','space':None})
+        self.lock();soy=next(n for n in self.state()['meal']['needs'] if n['name']=='生抽')
+        self.assertEqual(staple_status(self.state(),soy),'full');self.assertTrue(ready(self.state(),soy))
 
     def test_cancel_releases_reservations_and_retains_real_additions(self):
         need=self.lock();self.prepare(need,'right',500);self.command('meal.cancel');self.command('meal.new')
