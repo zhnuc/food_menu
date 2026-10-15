@@ -2,18 +2,15 @@
 (() => {
   const C=KitchenCore, A=AccountClient, $=id=>document.getElementById(id), KEY='together-mobile-prototype-v1';
   const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-  const icon=name=>`<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const fmt=value=>Number(Number(value).toFixed(2)).toLocaleString('zh-CN');
   const displayUnit=value=>({g:'克',kg:'千克',ml:'毫升',颗:'个',枚:'个'})[String(value || '').trim().toLowerCase()] || String(value || '').trim();
   const oneRecipe=card=>({...card,servings:1,...(Number.isFinite(card.targetServings)?{targetServings:card.targetServings/card.servings}:{})});
-  const foodImage=(name,iconId)=>`<img class="ingredient-image" src="${IngredientIcons.url(name,'other',iconId)}" width="32" height="32" alt="" decoding="async">`;
   const fixedIcon=row=>IngredientIcons.valid(row?.iconId)?row.iconId:IngredientIcons.id(row?.name);
   const safeCover=value=>typeof value==='string' && (window.PrivateAssets?.valid(value) || value.length<=2000000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(value))?value:'';
-  const imageAttrs=url=>window.PrivateAssets?window.PrivateAssets.attributes(url):`src="${esc(url)}"`;
   const coverUrl=card=>safeCover(card.coverImage) || store.resolve(card).map(row=>safeAsset(row.asset)).find(Boolean) || `/assets/dishes/v1/256/${({'demo-pepper':'pepper-pork','demo-tomato':'tomato-egg','demo-broccoli':'garlic-broccoli'})[card.id] || 'default-dish'}.png`;
   const safeAsset=value=>/^\/media\/[a-f0-9]{24}\/(?:frame-\d+\.jpg|image-\d+\.(?:jpg|png|webp))$/.test(value || '') ? value : '';
   const safeLink=value=>/^https?:\/\//i.test(value || '') ? value : '';
-  let state,store,viewAccountId=null,bootError='',search='',recipeSearch='',randomRows=[],randomLocked=[],randomCount=2,photoRecord=null,toastTimer,parseBusy=false,parseMessage='',parseResume=null,swipe=null,lastSwipe=0,recipeDraft=null,profileDraft=null,calendarMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1),calendarDay='';
+  let state,store,viewAccountId=null,bootError='',search='',recipeSearch='',randomRows=[],randomLocked=[],randomCount=2,photoRecord=null,toastTimer,parseBusy=false,parseMessage='',swipe=null,lastSwipe=0,recipeDraft=null,profileDraft=null,calendarMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1),calendarDay='';
   let sheetVersion=0,reviewTimer=null,activeReview=null,latestJob=null,localJob=null;
   const savingJobs=new Set();
   // Every form sheet opens with a fresh scene, so a reopened form starts empty like the old string sheets.
@@ -70,15 +67,7 @@
     $('toast').innerHTML=`<span>${esc(message)}</span>${undoId?`<button data-action="undo" data-id="${esc(undoId)}">撤销</button>`:A.pending?'<button data-action="retry-sync">重试同步</button>':''}`;
     raiseToast();toastTimer=setTimeout(hideToast,undoId?9000:duration);
   }
-  function region(id,html){if(window.KonstaUI)window.KonstaUI.region(id,html);else $(id).innerHTML=html;}
   function stopReview(){clearTimeout(reviewTimer);reviewTimer=null;activeReview=null;delete $('sheet').dataset.jobId;}
-  function sheet(title,body,jobId='') {
-    const same=jobId && $('sheet').open && $('sheet').dataset.jobId===jobId,scroll=same?$('sheet').scrollTop:0;
-    if(!same){sheetVersion++;stopReview();}
-    $('sheet-title').textContent=title;if(window.KonstaUI)window.KonstaUI.sheet(body);else $('sheet-body').innerHTML=body;
-    if(jobId)$('sheet').dataset.jobId=jobId;openSheet();$('sheet').scrollTop=scroll;
-    if(!$('toast').hidden)raiseToast();
-  }
   // An open sheet owns one history entry, so the Android back gesture (and the
   // native app's back button) closes the sheet instead of leaving the app.
   let sheetEntry=false,ownBack=false;
@@ -126,10 +115,8 @@
     if(dy>90 && event.type==='pointerup')close();
   };
   $('sheet').addEventListener('pointerup',endSheetDrag);$('sheet').addEventListener('pointercancel',endSheetDrag);
-  const button=(label,action,extra='',style='button-primary')=>`<button class="${style}" data-action="${action}" ${extra}>${label}</button>`;
   function location(stock) {const space=state.spaces.find(row=>row.id===stock.space);return space ? `${space.name} · ${space.zones[stock.zone] || '未分区'}` : '未分配位置';}
   function quantityLabel(need) {return `${need.required===null?'':fmt(need.required)+need.unit}${'+'.repeat(Math.min(3,need.unknown))}` || '+';}
-  let shownPage='';
   function syncNote() {
     if(!A.user || !(A.offline || A.syncing || A.pending))return null;
     return A.offline?{text:'当前离线 · 正在查看本机留档。',action:'reconnect',label:'重新连接'}:A.syncing?{text:'正在保存到家庭…'}:{text:'上次修改尚未确认。',action:'retry-sync',label:'重试同步'};
@@ -140,12 +127,8 @@
     const tabs=[...(state.role==='chef'?[['kitchen','厨房','kitchen']]:[]),['recipes',state.role==='chef'?'菜谱':'点菜',state.role==='chef'?'recipes':'order'],['meal','这一餐','meal'],['mine','我的','mine']];
     const navigation=tabs.map(([page,label,graphic])=>`<button data-action="nav" data-page="${page}" class="${state.page===page?'active':''}" ${state.page===page?'aria-current="page"':''}><img class="navigation-image" src="/assets/navigation/v1/128/${graphic}.png" width="32" height="32" alt=""><span>${label}</span>${page==='meal'&&state.meal.selections.length?`<b class="nav-count">${state.meal.selections.length}</b>`:''}</button>`).join('');
     if(window.KonstaUI)window.KonstaUI.navigation(navigation);else $('navigation').innerHTML=navigation;
-    const components={kitchen:kitchenModel,recipes:recipesModel,meal:mealModel,mine:mineModel},legacy={};
-    const page=(components[state.page] || legacy[state.page])?state.page:'kitchen',entering=page!==shownPage,sync=syncNote();shownPage=page;
-    if(components[page]){window.KonstaUI.view('screen',page,components[page](),page,sync);return;}
-    // String pages remount on every render; only animate when the page changes.
-    const syncStatus=sync?`<p class="hint sync-status" role="status">${esc(sync.text)}${sync.action?` <button class="sync-action" data-action="${sync.action}">${sync.label}</button>`:''}</p>`:'';
-    region('screen',`<div class="${entering?'page-enter':''}">${syncStatus}${legacy[page]()}</div>`);
+    const pages={kitchen:kitchenModel,recipes:recipesModel,meal:mealModel,mine:mineModel},page=pages[state.page]?state.page:'kitchen';
+    window.KonstaUI.view('screen',page,pages[page](),page,syncNote());
   }
   const stapleLabels={full:'家里有',low:'快用完',out:'用完了',missing:'家里没记录'};
   // A full staple estimated low (from past bottles) reads as "可能快用完".
@@ -286,12 +269,6 @@
       pick:!fromMeal && state.meal.status==='draft'?(picked?'从本餐移除':'我想吃这道'):''
     }},'recipe-'+card.id+(fromMeal?'-meal':''));
   }
-  function form(body,type,extra='') {return `<form data-form="${type}" ${extra}>${body}<p class="form-error" role="alert"></p><button type="submit" class="button-primary">确认</button></form>`;}
-  function field(label,name,value='',type='text',extra='') {return `<label class="field">${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;}
-  function selectField(label,name,choices,selected,extra='') {
-    const id='select-'+C.uid(),current=choices.find(([value])=>String(value)===String(selected)) || choices[0];
-    return `<div class="field select-field"><span class="field-label">${esc(label)}</span><div class="select-control"><select name="${name}" hidden aria-hidden="true" tabindex="-1" ${extra}>${choices.map(([value,text])=>`<option value="${esc(value)}" ${String(value)===String(current[0])?'selected':''}>${esc(text)}</option>`).join('')}</select><button type="button" class="select-trigger" role="combobox" aria-label="${esc(label)}" aria-expanded="false" aria-haspopup="listbox" aria-controls="${id}" data-action="select-toggle"><span class="select-value">${esc(current[1])}</span><span aria-hidden="true">⌄</span></button><div id="${id}" class="select-options" role="listbox" aria-label="${esc(label)}选项" hidden>${choices.map(([value,text])=>`<li class="select-entry"><button type="button" class="select-option" role="option" aria-selected="${String(value)===String(current[0])}" data-action="select-option" data-value="${esc(value)}"><span class="select-option-label">${esc(text)}</span><span class="select-option-check" aria-hidden="true">✓</span></button></li>`).join('')}</div></div></div>`;
-  }
   function syncSelect(select) {
     const control=select.closest('.select-control');if(!control)return;
     control.querySelector('.select-value').textContent=select.selectedOptions[0]?.textContent || '';
@@ -306,17 +283,15 @@
     selected=displayUnit(selected);const values=['克','千克','个','袋','勺','毫升'];if(selected && !values.includes(selected))values.push(selected);
     return {label:'单位',name,choices:[...(optional?[['','未指定']]:[]),...values.map(value=>[value,value])],selected};
   }
-  function units(selected='克',name='unit',optional=false) {const spec=unitField(selected,name,optional);return selectField(spec.label,spec.name,spec.choices,spec.selected);}
-  function ingredientControl(row={},recipe=false) {
-    const id=IngredientIcons.valid(row.iconId)?row.iconId:'category-other',controlId='ingredient-'+C.uid();
-    return `<div class="ingredient-control"><label class="field-label" for="${controlId}">食材名称</label><div class="ingredient-name-control"><span class="selected-ingredient-icon" aria-hidden="true">${foodImage('',id)}</span><input id="${controlId}" data-ingredient-name name="${recipe?'ingredientName':'name'}" value="${esc(row.name || '')}" required maxlength="50" placeholder="选择食材，或自己填写"><input type="hidden" data-ingredient-icon name="${recipe?'ingredientIcon':'iconId'}" value="${id}"><button type="button" data-action="ingredient-toggle" aria-label="选择食材图标" aria-expanded="false" aria-controls="${controlId}-options">⌄</button></div><div class="ingredient-options" id="${controlId}-options" role="listbox" aria-label="食材图标" hidden>${IngredientIcons.items.map(item=>`<button type="button" role="option" aria-selected="${item.id===id}" data-action="ingredient-select" data-icon="${item.id}">${foodImage('',item.id)}<span>${esc(item.name)}</span></button>`).join('')}</div></div>`;
-  }
-  function zoneFields(layout,names=[]) {
-    return `<div class="zone-name-grid ${layout}">${C.layoutZones(layout).map((position,i)=>`<label class="zone-name-cell"><span>${position}</span><input name="zone-${i}" value="${esc(names[i] || '')}" placeholder="${position}" aria-label="${position}分区名字" maxlength="30"></label>`).join('')}</div>`;
-  }
+  // Zone names typed for one layout are kept when switching to another and back.
+  let spaceDraft=null;
   function openSpaceEditor(space) {
-    const layout=space?.layout || 'four';
-    sheet(space?'空间设置':'再添一个储物空间',form(field('空间名字','name',space?.name || '','text','required maxlength="30"')+(space?'':selectField('类型','type',[['fridge','冰箱'],['cupboard','橱柜']],'fridge'))+selectField('布局','layout',[['four','四格'],['two','上下两层'],['horizontal','左右两侧']],layout,'data-layout-select')+`<p class="field-label">给每个位置起个名字</p><div id="zone-name-editor">${zoneFields(layout,space?.zones)}</div>${space?'<p class="hint">减少分区时，多出的食材会移到最后一个分区。</p>':''}`,space?'layout':'add-space',space?`data-id="${esc(space.id)}"`:'')+(space?button('删除这个储物空间','delete-space',`data-id="${esc(space.id)}"`,'delete-space-button'):''));
+    spaceDraft={id:space?.id || '',name:space?.name || '',layout:space?.layout || 'four',names:[...(space?.zones || [])],scene:openScene('space')};spaceSheet();
+  }
+  function spaceSheet() {
+    const draft=spaceDraft;
+    sheetView(draft.id?'空间设置':'再添一个储物空间','space-editor',{vm:{id:draft.id,name:draft.name,layout:draft.layout,
+      zones:C.layoutZones(draft.layout).map((position,i)=>({position,value:draft.names[i] || ''}))}},draft.scene);
   }
   function confirmDeleteSpace(id) {
     const space=state.spaces.find(row=>row.id===id);if(!space)throw Error('找不到这个储物空间');
@@ -340,9 +315,12 @@
     const row=formElement?.querySelector('#stock-quantity-row');if(!row)return;
     row.hidden=mode==='status';row.querySelector('[name="quantity"]').required=mode!=='status';
   }
+  const iconOf=row=>IngredientIcons.valid(row?.iconId)?row.iconId:'category-other';
   function openAddStock(spaceId,zone=0,stock) {
-    const space=state.spaces.find(row=>row.id===spaceId) || state.spaces[state.spaceIndex];
-    sheet('给厨房添一点',form(ingredientControl(stock)+selectField('记录方式','tracking',[['quantity','记数量'],['status','只记有没有（调料、常备）']],'quantity','data-tracking-select')+`<div class="field-row" id="stock-quantity-row">${field('增加多少','quantity','','number','min="0.01" step="any" required inputmode="decimal"')}${units(stock?.unit || '克')}</div>`+selectField('放在哪里','location',locationChoices(),!space || stock && !stock.space?'unplaced':space.id+':'+zone),'add-stock'));
+    const space=state.spaces.find(row=>row.id===spaceId) || state.spaces[state.spaceIndex],scene=openScene('add-stock');
+    sheetView('给厨房添一点','add-stock',{vm:{icons:IngredientIcons.items,ingredient:{id:'ingredient-'+scene,name:stock?.name || '',iconId:iconOf(stock)},
+      tracking:{choices:[['quantity','记数量'],['status','只记有没有（调料、常备）']],selected:'quantity'},unit:unitField(stock?.unit || '克'),
+      location:{choices:locationChoices(),selected:!space || stock && !stock.space?'unplaced':space.id+':'+zone}}},scene);
   }
   function openPrepare(id,type) {
     const need=state.meal.needs.find(row=>row.id===id);if(!need) throw Error('找不到食材');
@@ -352,23 +330,28 @@
     const preset=type==='left'?Math.min(left,have):left;
     sheetView(right?'补录这一份食材':'用家里已经记录的','prepare',{vm:{id,type,name:need.name,status:left===null?'本餐用量未明确':'本餐还差 '+fmt(left)+unit,hint:right?'家里已有但没录过，或刚买到，都可以在这里录入。多出的部分会留在厨房。':'厨房已记录 '+fmt(have)+unit+'可用。',unknown:Boolean(need.unknown),quantityLabel:right?'本次补录总量':'本餐使用量',preset:preset || '',unitField:right?unitField(need.unit || '克'):null,unitText:unit}},openScene('prepare'));
   }
+  // Rows and steps are keyed so adding or removing one patches the sheet in
+  // place; values typed into the other rows stay in their inputs.
+  let draftKey=0;
+  const ingredientEntry=(row={},originalIndex=-1)=>({key:'i'+(++draftKey),row,originalIndex});
+  const stepEntry=(text='')=>({key:'s'+(++draftKey),text});
   function editRecipe(card) {
-    recipeDraft={card,coverImage:safeCover(card?.coverImage),coverBusy:false};
-    sheet(card?'编辑这道菜':'手写一道喜欢的菜',form(`<div id="recipe-cover-preview">${coverEditor()}</div><input id="recipe-cover-file" type="file" accept="image/*" hidden>`+field('菜名','name',card?.name || '','text','required maxlength="100"')+`<div class="ingredient-section-heading"><h3>食材</h3><span>用量不确定可留空</span></div><div id="recipe-ingredient-rows">${(card?.ingredients || [{}]).map((row,i)=>ingredientRow(row,card?i:-1)).join('')}</div><button type="button" class="add-ingredient-button" data-action="ingredient-add">${icon('plus')}添加一种食材</button><div class="ingredient-section-heading"><h3>制作步骤</h3></div><div id="recipe-step-rows">${(card?.steps.length?card.steps:['']).map(stepRow).join('')}</div><button type="button" class="add-ingredient-button" data-action="step-add">${icon('plus')}添加一步</button>`,'recipe',card?`data-id="${esc(card.id)}"`:''));
+    recipeDraft={card,coverImage:safeCover(card?.coverImage),coverBusy:false,scene:openScene('recipe-editor'),
+      ingredients:(card?.ingredients || [{}]).map((row,i)=>ingredientEntry(row,card?i:-1)),steps:(card?.steps.length?card.steps:['']).map(text=>stepEntry(text))};
+    recipeSheet();
   }
-  function stepRow(text,index) {return `<section class="recipe-step-row"><div class="ingredient-row-heading"><label class="step-number" for="step-${index}">第 ${index+1} 步</label><button type="button" data-action="step-remove" aria-label="删除第${index+1}步">×</button></div><textarea id="step-${index}" name="recipeStep" rows="3" aria-label="第${index+1}步" placeholder="这一步要怎么做…">${esc(text)}</textarea></section>`;}
-  function numberSteps() {$('recipe-step-rows').querySelectorAll('.recipe-step-row').forEach((row,i)=>{const label=row.querySelector('.step-number'),input=row.querySelector('textarea');label.textContent=`第 ${i+1} 步`;label.htmlFor=input.id='step-'+i;input.setAttribute('aria-label',`第${i+1}步`);row.querySelector('button').setAttribute('aria-label',`删除第${i+1}步`);});}
-  function ingredientRow(row={},originalIndex=-1) {
-    return `<section class="recipe-ingredient-row" data-original-index="${originalIndex}"><div class="ingredient-row-heading"><span>一种食材</span><button type="button" data-action="ingredient-remove" aria-label="删除这项食材">×</button></div>${ingredientControl(row,true)}<div class="field-row">${field('用量','ingredientQuantity',row.quantity??'','number','min="0" step="any" inputmode="decimal" placeholder="可留空"')}${units(row.unit || '','ingredientUnit',true)}</div></section>`;
+  function recipeSheet() {
+    const draft=recipeDraft,photo=draft.coverImage,src=photo || (draft.card?coverUrl({...draft.card,coverImage:null}):'/assets/dishes/v1/256/default-dish.png');
+    sheetView(draft.card?'编辑这道菜':'手写一道喜欢的菜','recipe-editor',{vm:{id:draft.card?.id || '',name:draft.card?.name || '',icons:IngredientIcons.items,
+      cover:{src,photo:Boolean(photo),illustration:!photo && src.startsWith('/assets/dishes/'),busy:draft.coverBusy,note:draft.coverBusy?'正在处理图片…':photo?'使用你上传的照片':'没有照片时显示成品菜插画或来源图片'},
+      ingredients:draft.ingredients.map(({key,row,originalIndex})=>({key,originalIndex,name:row.name || '',iconId:iconOf(row),quantity:row.quantity ?? '',unit:unitField(row.unit || '','ingredientUnit',true)})),
+      steps:draft.steps}},draft.scene);
   }
-  function coverEditor() {
-    const photo=recipeDraft.coverImage,src=photo || (recipeDraft.card?coverUrl({...recipeDraft.card,coverImage:null}):'/assets/dishes/v1/256/default-dish.png');
-    return `<div class="recipe-cover-editor"><img class="${photo || !src.startsWith('/assets/dishes/')?'':'dish-illustration'}" ${imageAttrs(src)} alt="菜谱封面预览"><div><strong>成品菜封面</strong><p>${recipeDraft.coverBusy?'正在处理图片…':photo?'使用你上传的照片':'没有照片时显示成品菜插画或来源图片'}</p><button type="button" data-action="recipe-cover-upload">${icon('camera')}${photo?'更换照片':'上传照片'}</button>${photo?'<button type="button" class="cover-remove" data-action="recipe-cover-remove">移除照片</button>':''}</div></div>`;
-  }
+  const recipeShown=draft=>recipeDraft===draft && $('sheet').open && Boolean($('sheet-body').querySelector('[data-form="recipe"]'));
   async function uploadRecipeCover(file,formElement) {
     const draft=recipeDraft;if(!file || !draft)return;let url;
     draft.coverBusy=true;
-    const refresh=()=>{if(recipeDraft===draft && formElement.isConnected){$('recipe-cover-preview').innerHTML=coverEditor();formElement.querySelector('[type="submit"]').disabled=draft.coverBusy;}};
+    const refresh=()=>{if(recipeShown(draft) && formElement.isConnected)recipeSheet();};
     refresh();
     try {
       if(!file.type.startsWith('image/'))throw Error('请选择图片');
@@ -583,16 +566,20 @@
         case 'select-toggle':{event.preventDefault();const control=target.closest('.select-control'),options=control.querySelector('.select-options'),opening=options.hidden;closeSelects();options.hidden=!opening;target.setAttribute('aria-expanded',String(opening));if(opening)options.querySelector('[aria-selected="true"]').focus();break;}
         case 'select-option':{event.preventDefault();const control=target.closest('.select-control'),select=control.querySelector('select'),trigger=control.querySelector('.select-trigger');select.value=d.value;closeSelects();syncSelect(select);trigger.focus();select.dispatchEvent(new Event('change',{bubbles:true}));break;}
         case 'ingredient-toggle':{const control=target.closest('.ingredient-control'),options=control.querySelector('.ingredient-options'),opening=options.hidden;document.querySelectorAll('.ingredient-options').forEach(row=>{row.hidden=true;row.closest('.ingredient-control').querySelector('[data-action="ingredient-toggle"]').setAttribute('aria-expanded','false');});options.hidden=!opening;target.setAttribute('aria-expanded',String(opening));if(opening){const initial=control.querySelector('[data-ingredient-icon]').value==='category-other';options.querySelector(initial?'[role="option"]':'[aria-selected="true"]').focus();}break;}
-        case 'ingredient-select':{const item=IngredientIcons.items.find(row=>row.id===d.icon);if(!item)break;const control=target.closest('.ingredient-control');control.querySelector('[data-ingredient-icon]').value=item.id;control.querySelector('[data-ingredient-name]').value=item.name;control.querySelector('.selected-ingredient-icon').innerHTML=foodImage('',item.id);control.querySelectorAll('[role="option"]').forEach(row=>row.setAttribute('aria-selected',String(row===target)));control.querySelector('.ingredient-options').hidden=true;control.querySelector('[data-action="ingredient-toggle"]').setAttribute('aria-expanded','false');control.querySelector('[data-ingredient-name]').focus();
+        case 'ingredient-select':{const item=IngredientIcons.items.find(row=>row.id===d.icon);if(!item)break;const control=target.closest('.ingredient-control');control.querySelector('[data-ingredient-icon]').value=item.id;control.querySelector('[data-ingredient-name]').value=item.name;control.querySelector('.selected-ingredient-icon img').src=IngredientIcons.url('','other',item.id);control.querySelectorAll('[role="option"]').forEach(row=>row.setAttribute('aria-selected',String(row===target)));control.querySelector('.ingredient-options').hidden=true;control.querySelector('[data-action="ingredient-toggle"]').setAttribute('aria-expanded','false');control.querySelector('[data-ingredient-name]').focus();
           const tracking=target.closest('[data-form="add-stock"]')?.querySelector('[data-tracking-select]');
           if(tracking){tracking.value=C.stapleName(item.name)?'status':'quantity';syncSelect(tracking);trackingMode(tracking.closest('form'),tracking.value);}
           break;}
-        case 'ingredient-add':$('recipe-ingredient-rows').insertAdjacentHTML('beforeend',ingredientRow());$('recipe-ingredient-rows').lastElementChild.querySelector('[data-ingredient-name]').focus();break;
-        case 'ingredient-remove':target.closest('.recipe-ingredient-row').remove();break;
-        case 'step-add':$('recipe-step-rows').insertAdjacentHTML('beforeend',stepRow('',$('recipe-step-rows').children.length));$('recipe-step-rows').lastElementChild.querySelector('textarea').focus();break;
-        case 'step-remove':{const rows=$('recipe-step-rows');if(rows.children.length===1){rows.querySelector('textarea').value='';rows.querySelector('textarea').focus();}else{target.closest('.recipe-step-row').remove();numberSteps();}break;}
+        case 'ingredient-add':recipeDraft.ingredients.push(ingredientEntry());recipeSheet();$('recipe-ingredient-rows').lastElementChild.querySelector('[data-ingredient-name]').focus();break;
+        case 'ingredient-remove':{const key=target.closest('.recipe-ingredient-row').dataset.key;recipeDraft.ingredients=recipeDraft.ingredients.filter(row=>row.key!==key);recipeSheet();break;}
+        case 'step-add':recipeDraft.steps.push(stepEntry());recipeSheet();$('recipe-step-rows').lastElementChild.querySelector('textarea').focus();break;
+        case 'step-remove':{
+          // The last step is cleared rather than removed, so the form always has one.
+          if(recipeDraft.steps.length===1){const input=$('recipe-step-rows').querySelector('textarea');input.value='';input.focus();break;}
+          const key=target.closest('.recipe-step-row').dataset.key;recipeDraft.steps=recipeDraft.steps.filter(step=>step.key!==key);recipeSheet();break;
+        }
         case 'recipe-cover-upload':$('recipe-cover-file').click();break;
-        case 'recipe-cover-remove':recipeDraft.coverImage='';$('recipe-cover-preview').innerHTML=coverEditor();break;
+        case 'recipe-cover-remove':recipeDraft.coverImage='';recipeSheet();break;
         case 'recipe':openRecipe(state.recipes.find(row=>row.id===d.id));break;
         case 'meal-recipe':openRecipe(state.meal.dishes.find(row=>row.id===d.id),true);break;
         case 'pick':pending=mutate('meal.pick',{recipeId:d.id,selected:!state.meal.selections.some(row=>row.recipeId===d.id)},()=>C.toggleDish(state,d.id));if(pending?.then)await pending;if($('sheet').open)close();break;
@@ -612,7 +599,6 @@
         case 'random-add':{const ids=randomRows.map(card=>card.id);pending=mutate('meal.select',{recipeIds:ids},()=>{for(const card of randomRows)if(!state.meal.selections.some(row=>row.recipeId===card.id))C.toggleDish(state,card.id);});if(pending?.then)await pending;transact(()=>{state.page='meal';},false);close();break;}
         case 'ideas':ideas();break;
         case 'add-recipe':sheetView('收藏一个新味道','recipe-entry',{},openScene('recipe-entry'));break;
-        case 'future':noteSheet(d.feature,'这个生成入口将在后续迭代接入。这轮先体验厨房、点菜、准备食材和记录一餐。',[{tone:'keep',label:'先手写一道菜',action:'manual'}]);break;
         case 'import':if(window.STATIC_PREVIEW)noteSheet('手机流程预览','这个入口先体验厨房、点菜和准备一餐。分享链接识别请在电脑页面使用；你也可以先手写一道菜，继续体验。',[{tone:'keep',label:'自己写一道菜',action:'manual'}]);else importSheet();break;
         case 'manual':editRecipe();break;
         case 'reconnect':await A.refresh();break;
@@ -646,7 +632,6 @@
         return;
       }
       if(type==='parse') {element.querySelector('.button-primary').disabled=true;await parseRecipes(values);return;}
-      if(type==='join') {toast('这是邀请流程预览，真实账号与入组下一轮接入。');return;}
       if(type==='prepare') {let op=mutate('meal.prepare',{needId:element.dataset.id,direction:element.dataset.type,quantity:values.quantity,unit:values.unit},()=>C.prepare(state,element.dataset.id,element.dataset.type,values.quantity,values.unit));if(op?.then)op=await op;close();return;}
       if(type==='add-stock' && values.tracking==='status') {const [space,zone]=values.location.split(':'),input={name:values.name.trim(),iconId:values.iconId,status:'full',space:space==='unplaced'?null:space,zone:Number(zone || 0)};pending=mutate('stock.status',input,()=>C.setStapleStatus(state,input));if(pending?.then)await pending;}
       else if(type==='add-stock') {const [space,zone]=values.location.split(':'),{tracking,...rest}=values,input={...rest,space:space==='unplaced'?null:space,zone:Number(zone || 0)};pending=mutate('stock.add',input,()=>C.addStock(state,input));if(pending?.then)await pending;}
@@ -686,7 +671,10 @@
     if(event.target.matches('.select-control select'))syncSelect(event.target);
     if(event.target.id==='recipe-cover-file') {await uploadRecipeCover(event.target.files[0],event.target.closest('form'));event.target.value='';return;}
     if(event.target.matches('[data-tracking-select]'))trackingMode(event.target.closest('form'),event.target.value);
-    if(event.target.matches('[data-layout-select]')) {const parent=event.target.closest('form'),names=parent._zoneNames || [];parent.querySelectorAll('[name^="zone-"]').forEach(input=>{names[Number(input.name.slice(5))]=input.value;});parent._zoneNames=names;$('zone-name-editor').innerHTML=zoneFields(event.target.value,names);}
+    if(event.target.matches('[data-layout-select]') && spaceDraft) {
+      const parent=event.target.closest('form');parent.querySelectorAll('[name^="zone-"]').forEach(input=>{spaceDraft.names[Number(input.name.slice(5))]=input.value;});
+      spaceDraft.name=parent.elements.name.value;spaceDraft.layout=event.target.value;spaceSheet();
+    }
     if(event.target.id==='random-count') {const count=Number(event.target.value);try{randomRows=C.sample(state.recipes,count,randomLocked);randomCount=count;randomSheet(true);}catch(error){event.target.value=randomCount;syncSelect(event.target);toast(error.message);}}
   });
   document.addEventListener('keydown',event=>{
@@ -738,7 +726,7 @@
       persist();
     },
     guest() {
-      close();viewAccountId=null;search='';recipeSearch='';randomRows=[];randomLocked=[];parseResume=null;profileDraft=null;latestJob=null;localJob=null;
+      close();viewAccountId=null;search='';recipeSearch='';randomRows=[];randomLocked=[];profileDraft=null;latestJob=null;localJob=null;
       let saved;try{saved=JSON.parse(localStorage.getItem(KEY) || 'null');}catch(_){}
       const initial=saved?.state || C.seed();store=RecipeData.createStore(saved?.recipeData || initial.recipes);
       state={...initial,recipes:store.recipes,page:'mine'};
