@@ -19,7 +19,10 @@ GitHub 仓库不包含本机 `.env`、账号数据库、下载媒体、个人授
 ## 运行架构
 
 ```text
-web/                     手机界面、菜谱流式展示、账号与家庭同步；保留本机体验
+frontend/app/            页面控制器：共享状态与持久化(context)、弹窗(sheets)、自定义选择(controls)，
+                         按功能分为 kitchen、recipes、meal、records、account、generation；controller 负责启动和操作分发
+frontend/pages|sheets/   Vue 页面与弹窗组件，只接收控制器给的视图数据，按钮用 data-action 交给控制器
+web/                     静态外壳、构建产物 web/ui/、家庭同步与本地留档脚本；保留本机体验
 server.py/application.py ASGI 入口、账号/业务/任务 API、静态服务
 accounts.py/database.py  账号、会话、家庭事务；SQLite/PostgreSQL
 job_service.py/worker.py 持久化任务、事件、租约恢复、模型用量
@@ -107,7 +110,7 @@ DOUYIN_BROWSER_CHANNEL=chrome
 
 ## 清理与验证
 
-在根目录执行 `npm ci` 安装 JavaScript 测试依赖，随后运行 `npm test`。前端重新构建在 `frontend` 目录执行 `npm ci` 和 `npm run build`；已构建的 `web/ui` 随仓库保留，直接运行网页无需先构建。
+在根目录执行 `npm ci` 安装 JavaScript 测试依赖，随后运行 `npm test`。界面和页面控制器都在 `frontend/` 中，修改后在 `frontend` 目录执行 `npm ci` 和 `npm run build` 生成 `web/ui/`，测试读取的是构建结果，所以先构建再测试；已构建的 `web/ui` 随仓库保留，直接运行网页无需先构建。修改网页文件后运行 `scripts/build_offline.py` 更新离线清单。
 
 已移除旧人工样例回退、外部媒体服务分支、DeepSeek专属参数、旧双接口密钥配置、DyNote转录和CDP代理分支。当前不运行语音转录、独立OCR或本地大模型。DyNote从1000多行裁至82行，只保留页面采集、媒体查找及最小传输接口。
 
@@ -115,7 +118,8 @@ DOUYIN_BROWSER_CHANNEL=chrome
 
 ```powershell
 .venv/Scripts/python.exe -m unittest discover -s tests -q
-node --check web/mobile-app.js
+npm --prefix frontend run build
+npm test
 .venv/Scripts/python.exe validation/run_media_check.py https://b23.tv/JkH26jl result.json
 ```
 

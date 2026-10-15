@@ -1,5 +1,5 @@
 {
-  "version": "d287296de2f55749",
+  "version": "d6f963ca16ea1c27",
   "files": [
     "/accounts-client.js",
     "/assets/dishes/v1/128/default-dish.png",
@@ -110,7 +110,6 @@
     "/jobs-client.js",
     "/kitchen-core.js",
     "/local-cache.js",
-    "/mobile-app.js",
     "/mobile.html",
     "/native-bridge.js",
     "/parse-stream.js",

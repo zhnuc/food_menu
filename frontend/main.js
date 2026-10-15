@@ -29,6 +29,7 @@ import IdeasSheet from './sheets/IdeasSheet.vue';
 import RecipeEntrySheet from './sheets/RecipeEntrySheet.vue';
 import ImportSheet from './sheets/ImportSheet.vue';
 import GenerationSheet from './sheets/GenerationSheet.vue';
+import { start } from './app/controller.js';
 import AddStockSheet from './sheets/AddStockSheet.vue';
 import SpaceEditorSheet from './sheets/SpaceEditorSheet.vue';
 import RecipeEditorSheet from './sheets/RecipeEditorSheet.vue';
@@ -112,3 +113,5 @@ document.addEventListener('click',event=>{
   const rect=dialog.getBoundingClientRect();
   if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)dialog.close();
 });
+// The controller (./app) owns state and actions; it starts once the shell exists.
+start();

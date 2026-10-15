@@ -1,0 +1,73 @@
+/* 我的 and meal records: profile summary, cooking calendar, a record's photo,
+ * share cards and the recipe backup. */
+import { C, A, $, state, store, render, mutate } from './context.js';
+import { toast, sheetView } from './sheets.js';
+import { dayKey } from './helpers.js';
+import { avatarModel } from './account.js';
+
+let calendarMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1),calendarDay='',photoRecord=null,shareImage='';
+
+export function mineModel() {
+  const user=A.user,year=calendarMonth.getFullYear(),month=calendarMonth.getMonth(),prefix=dayKey(calendarMonth).slice(0,7);
+  const records=state.records.filter(record=>dayKey(new Date(record.at)).startsWith(prefix));
+  const counts=new Map();for(const record of records){const key=dayKey(new Date(record.at));counts.set(key,(counts.get(key)||0)+1);}
+  const today=dayKey(new Date()),offset=(calendarMonth.getDay()+6)%7,total=new Date(year,month+1,0).getDate();
+  const visible=calendarDay?records.filter(record=>dayKey(new Date(record.at))===calendarDay):records;
+  const days=new Set(state.records.map(record=>dayKey(new Date(record.at)))).size;
+  return {vm:{
+    avatar:avatarModel(user),
+    profile:{name:user?.nickname || '本机体验',place:user?A.household.name:'尚未登录 · 记录保存在本机',role:state.role==='chef'?'主厨':'美食家',editAction:user?'edit-profile':'account-login',editLabel:user?'编辑':'登录'},
+    sync:user?(A.offline?'离线留档 · 家庭修改需联网':A.syncing?'正在保存到家庭…':'家庭记录已同步'):'',
+    stats:{recipes:state.recipes.length,meals:state.records.length,days},
+    calendar:{title:`${year} 年 ${month+1} 月`,count:records.length,heading:calendarDay?`${month+1} 月 ${Number(calendarDay.slice(-2))} 日`:'本月记录',selected:Boolean(calendarDay),
+      leading:Array.from({length:offset},(_,i)=>i),
+      days:Array.from({length:total},(_,i)=>{const date=dayKey(new Date(year,month,i+1)),count=counts.get(date)||0;return {date,day:i+1,label:`${month+1}月${i+1}日，${count}餐`,marked:count>0,today:date===today,pressed:calendarDay===date};}),
+      records:visible.map(record=>{const at=new Date(record.at);return {id:record.id,day:at.getDate(),month:at.getMonth()+1,title:record.dishes[0]?.name || '一起吃饭',detail:`${record.dishes.length} 道菜 · ${record.photo?'留下了一张照片':'等一张照片，也可以只记下'}`,photo:record.photo || ''};}),
+      emptyText:calendarDay?'这天还没有做饭记录。':'这个月还没有记录，做好一餐后就会留在这里。'}}};
+}
+
+function showRecord(record) {sheetView('这一餐，值得留念','record',{vm:{id:record.id,when:`${new Date(record.at).toLocaleString('zh-CN')} · ${record.dishes.length} 道菜`,dishes:record.dishes.map(dish=>dish.name),photo:record.photo || '',unrecorded:record.unrecorded.length>0}},'record-'+record.id);}
+
+async function makeMenuCard(dishes,record) {
+  let photo=null;
+  if(record?.photo) {photo=new Image();photo.src=window.PrivateAssets?.valid(record.photo)?await PrivateAssets.load(record.photo):record.photo;if(!photo.src)throw Error('照片尚未下载，请联网打开后再试');await photo.decode();}
+  const offset=photo?405:0;
+  const canvas=document.createElement('canvas');canvas.width=750;canvas.height=390+dishes.length*86+offset;const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#f8f6ef';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.strokeStyle='#bac7ad';ctx.lineWidth=2;ctx.strokeRect(25,25,700,canvas.height-50);
+  ctx.fillStyle='#365b46';ctx.font='34px serif';ctx.fillText('一起吃饭',65,100);ctx.font='58px serif';ctx.fillText(record?'这一餐的烟火':'今天这一餐',65,190);
+  ctx.font='19px sans-serif';ctx.fillStyle='#8d9581';ctx.fillText(record?new Date(record.at).toLocaleDateString('zh-CN'):new Date().toLocaleDateString('zh-CN'),65,240);
+  if(photo){const scale=Math.min(620/photo.naturalWidth,350/photo.naturalHeight),width=photo.naturalWidth*scale,height=photo.naturalHeight*scale;ctx.drawImage(photo,65+(620-width)/2,275+(350-height)/2,width,height);}
+  dishes.forEach((dish,index)=>{const y=315+offset+index*86;ctx.fillStyle='#c86d45';ctx.font='20px serif';ctx.fillText(String(index+1).padStart(2,'0'),65,y);ctx.fillStyle='#273e34';ctx.font='31px serif';ctx.fillText(dish.name,112,y,550);ctx.strokeStyle='#e1e4d6';ctx.beginPath();ctx.moveTo(65,y+29);ctx.lineTo(685,y+29);ctx.stroke();});
+  ctx.font='20px serif';ctx.fillStyle='#89967e';ctx.fillText('好好吃饭，也好好在一起。',65,canvas.height-65);return canvas.toDataURL('image/png');
+}
+// A share card for a past meal (with its photo) or for the meal being planned.
+function shareMenu(record) {
+  const dishes=record?.dishes || (state.meal.status==='draft'?C.draftDishes(state):state.meal.dishes);if(!dishes.length) throw Error('先选好这一餐的菜');
+  makeMenuCard(dishes,record).then(image=>{shareImage=image;sheetView(record?'分享这一餐':'分享本餐菜单','share',{vm:{note:`${record?.photo?'成品照片、':''}菜单与日期，保存后可以发给喜欢的人。`,image}},record?'share-'+record.id:'share-menu');}).catch(()=>toast('分享卡生成失败，请重试或更换照片。'));
+}
+
+export const actions={
+  'calendar-month'(d) {calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+Number(d.delta),1);calendarDay='';render();},
+  'calendar-day'(d) {calendarDay=calendarDay===d.date?'':d.date;render();},
+  'calendar-clear'() {calendarDay='';render();},
+  record(d) {showRecord(state.records.find(row=>row.id===d.id));},
+  photo(d) {photoRecord=d.id;$('photo-file').click();},
+  'share-record'(d) {shareMenu(state.records.find(row=>row.id===d.id));},
+  'share-menu'() {shareMenu();},
+  'download-share'() {const a=document.createElement('a');a.href=shareImage;a.download='一起吃饭-菜单.png';a.click();},
+  export() {const blob=new Blob([JSON.stringify(store.snapshot(state.recipes.filter(card=>!card.id.startsWith('demo-'))),null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='一起吃饭-食谱备份.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},
+};
+
+export function installRecords() {
+  $('photo-file').addEventListener('change',async event=>{
+    const file=event.target.files[0],recordId=photoRecord;if(!file)return;
+    let url;
+    try {
+      if(!file.type.startsWith('image/'))throw Error('请选择图片');
+      url=URL.createObjectURL(file);const image=new Image();image.src=url;await image.decode();
+      const scale=Math.min(1,900/Math.max(image.width,image.height)),canvas=document.createElement('canvas');canvas.width=Math.round(image.width*scale);canvas.height=Math.round(image.height*scale);canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+      const photo=canvas.toDataURL('image/jpeg',.72);await mutate('record.photo',{recordId,photo},()=>{const record=state.records.find(row=>row.id===recordId);if(!record)throw Error('本餐记录不存在');record.photo=photo;});showRecord(state.records.find(row=>row.id===recordId));
+    } catch(error){toast(error.message || '这张图片暂时无法读取，请换一张');}
+    finally{if(url)URL.revokeObjectURL(url);event.target.value='';}
+  });
+}
