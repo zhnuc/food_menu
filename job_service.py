@@ -102,11 +102,30 @@ class Jobs:
         with self.store.connect() as db:
             db.execute('BEGIN');return self.view(db,self.owned(db,token,identity),max(0,after))
 
+    @staticmethod
+    def title(kind,payload):
+        """Short, non-secret label for the history list; never the full input."""
+        if kind=='link':
+            text=' '.join(str(payload.get(key,'')) for key in ('share','article'))
+            for pattern,name in ((r'xiaohongshu\.com|xhslink\.c(?:om|n)|小红书','小红书'),(r'bilibili\.com|b23\.tv','B站'),(r'douyin\.com|iesdouyin\.com|抖音','抖音')):
+                if re.search(pattern,text,re.I):return name+'链接'
+            return '分享链接'
+        if kind=='image':return '菜谱图片'
+        text=re.sub(r'\s+',' ',str(payload.get('prompt' if kind=='text' else 'ingredients',''))).strip()
+        if kind=='ingredients':text='用 '+text
+        return text[:24]+('…' if len(text)>24 else '')
+
     def list(self,token):
         with self.store.connect() as db:
             user=self.store.user(db,token)
-            rows=db.execute('SELECT * FROM ai_jobs WHERE household_id=? ORDER BY created_at DESC LIMIT 30',(user['household'],)).fetchall()
-            return [{'id':row['id'],'kind':row['kind'],'status':row['status'],'createdAt':row['created_at'],'error':row['error']} for row in rows]
+            rows=db.execute('SELECT ai_jobs.*,users.nickname AS creator FROM ai_jobs LEFT JOIN users ON users.id=ai_jobs.user_id '
+                            'WHERE ai_jobs.household_id=? ORDER BY ai_jobs.created_at DESC LIMIT 30',(user['household'],)).fetchall()
+            def view(row):
+                recipes=json.loads(row['result']).get('recipes') or []
+                return {'id':row['id'],'kind':row['kind'],'status':row['status'],'createdAt':row['created_at'],'error':row['error'],
+                        'title':self.title(row['kind'],json.loads(row['payload'])),'creator':row['creator'] or '',
+                        'recipes':[{'id':recipe.get('id',''),'name':recipe.get('name','')} for recipe in recipes[:12] if isinstance(recipe,dict)]}
+            return [view(row) for row in rows]
 
     def action(self,token,identity,action):
         with self.store.connect() as db:

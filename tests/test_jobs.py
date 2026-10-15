@@ -88,6 +88,22 @@ class JobTests(unittest.TestCase):
             self.assertEqual(len(entries),1);self.assertEqual(entries[0]['inputTokens'],8)
         finally:ai.usage_observer.reset(context)
 
+    def test_history_names_source_creator_and_dishes_without_echoing_input(self):
+        from worker import execute
+        link=self.create('history-link',kind='link',input={'share':'好吃！http://xhslink.cn/o/abc 复制打开'})
+        recipes=[{'id':'r1','name':'番茄炒蛋','servings':1,'ingredients':[],'steps':['炒熟']}]
+        with patch('worker.parse',return_value={'recipes':recipes,'evidence':[{'id':'ev','kind':'article','text':'番茄炒蛋'}],'warnings':[]}):
+            self.assertTrue(run_once(self.jobs,execute))
+        # Queued after the run, so it never reaches a model.
+        self.create('history-text',input={'prompt':'两个人的家常晚饭，少辣，最好二十分钟以内能做完的那种'})
+        rows={row['kind']:row for row in self.jobs.list(self.token)}
+        self.assertEqual(rows['link']['title'],'小红书链接');self.assertNotIn('xhslink',str(rows['link']))
+        self.assertEqual(rows['text']['title'],'两个人的家常晚饭，少辣，最好二十分钟以内能做完的…')
+        self.assertEqual(rows['link']['creator'],'禾')
+        self.assertEqual(self.jobs.get(self.token,link['id'])['status'],'succeeded')
+        self.assertEqual([row['name'] for row in rows['link']['recipes']],['番茄炒蛋'])
+        self.assertEqual(self.jobs.list(self.bob),[])
+
     def test_unavailable_link_material_is_failed_and_retryable(self):
         from worker import execute
         item=self.create(kind='link',input={'share':'https://xhslink.cn/o/unavailable'})
