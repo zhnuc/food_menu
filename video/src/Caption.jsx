@@ -6,7 +6,7 @@ import { colors, serif, sans } from './theme.js';
 export const Caption = ({ eyebrow, title, sub, from, to }) => {
   const frame = useCurrentFrame(), { fps } = useVideoConfig();
   const inn = (delay) => spring({ frame: frame - from - delay, fps, config: { damping: 18, stiffness: 120 } });
-  const out = interpolate(frame, [to - 12, to], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const out = interpolate(frame, [to - 8, to], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   if (frame < from || frame > to) return null;
   const rise = (p) => ({ opacity: p * out, transform: `translateY(${(1 - p) * 26}px)` });
   const stroke = interpolate(frame - from, [8, 26], [0, 100], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic) });

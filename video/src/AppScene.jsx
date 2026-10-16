@@ -18,8 +18,8 @@ function camera(frame, keys) {
 export const AppScene = ({ clip, touch, keys, captions = [], music, startFrom = 0 }) => {
   const frame = useCurrentFrame(), { fps } = useVideoConfig();
   const { s, fx, fy, py } = camera(frame, keys);
-  const rise = interpolate(frame, [0, 24], [380, 0], { easing: Easing.out(Easing.cubic), extrapolateRight: 'clamp' });
-  const fade = interpolate(frame, [0, 14], [0, 1], { extrapolateRight: 'clamp' });
+  const rise = interpolate(frame, [0, 14], [380, 0], { easing: Easing.out(Easing.cubic), extrapolateRight: 'clamp' });
+  const fade = interpolate(frame, [0, 8], [0, 1], { extrapolateRight: 'clamp' });
   // World transform: app point (fx, fy) lands on stage (540, py).
   const tx = 540 - (BEZEL.side + fx) * s, ty = py - (BEZEL.top + fy) * s + rise;
   const toStage = (x, y) => ({ x: (BEZEL.side + x) * s + tx, y: (BEZEL.top + y) * s + ty });
