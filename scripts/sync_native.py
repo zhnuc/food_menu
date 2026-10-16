@@ -16,6 +16,8 @@ if os.getenv('APP_RELEASE')=='1' and url.scheme!='https':
     raise SystemExit('发布版需要 HTTPS APP_API_URL')
 subprocess.run([sys.executable,str(ROOT/'scripts/build_offline.py')],check=True,cwd=ROOT)
 destination=ROOT/'.data/native-web'
+# Start clean so files removed from web/ do not linger in the app.
+shutil.rmtree(destination,ignore_errors=True)
 destination.mkdir(parents=True,exist_ok=True)
 shutil.copytree(ROOT/'web',destination,dirs_exist_ok=True)
 (destination/'native-config.js').write_text('window.APP_API_URL='+json.dumps(api)+';\nwindow.APP_ALLOW_HTTP='+('false' if os.getenv('APP_RELEASE')=='1' else 'true')+';\n',encoding='utf-8')
