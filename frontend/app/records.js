@@ -125,7 +125,7 @@ export const actions={
   'share-line'() {
     const value=($('share-line')?.value || '').trim().slice(0,30);
     if(!shareContext || shareContext.kind==='book')return;
-    shareContext.line=value || defaultLine;shareContext.link='';shareContext.busy=true;presentShare();return drawShare().then(()=>toast(value?'已写进图片底部':'已恢复默认的话'));
+    shareContext.line=value || defaultLine;shareContext.link='';shareContext.busy=true;presentShare();return drawShare();
   },
   'download-share'() {const a=document.createElement('a');a.href=shareImage;a.download=shareContext?.kind==='book'?'一起吃饭-家庭菜单.png':'一起吃饭-菜单.png';a.click();},
   export() {const blob=new Blob([JSON.stringify(store.snapshot(savedRecipes().filter(card=>!card.id.startsWith('demo-'))),null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='一起吃饭-食谱备份.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},
