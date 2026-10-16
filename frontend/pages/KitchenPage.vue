@@ -112,7 +112,7 @@ watch(()=>props.vm.activeIndex,index=>{
             <button class="space-edit" data-action="layout" :data-id="space.id" :aria-label="'设置'+space.name+'储物空间'">空间设置 <UiIcon name="arrow" /></button>
           </div>
           <div class="compartments" :class="space.layout">
-            <div v-for="zone in space.zones" :key="zone.index" class="compartment">
+            <div v-for="zone in space.zones" :key="zone.index" class="compartment" :class="{frozen:zone.name.includes('冷冻')}">
               <div class="compartment-label">
                 <span>{{ zone.name }}</span>
                 <button data-action="add-stock" :data-space="space.id" :data-zone="zone.index" :aria-label="'向'+zone.name+'添加食材'"><UiIcon name="plus" /></button>

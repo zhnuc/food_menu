@@ -113,7 +113,7 @@ const steps=['选菜','备菜','烹饪','完成'];
 
       <template v-if="vm.prep.ready.length">
         <div class="section-label"><h2>已经备好了</h2><span>{{ vm.prep.ready.length }} 项</span></div>
-        <div v-for="row in vm.prep.ready" :key="row.id" class="ready-row"><UiIcon name="check" /><span>{{ row.name }}{{ row.declared?' · 用量未记账':'' }}</span>{{ row.quantity }}</div>
+        <div v-for="row in vm.prep.ready" :key="row.id" class="ready-row" :class="{'is-fresh':row.fresh}"><UiIcon name="check" /><span>{{ row.name }}{{ row.declared?' · 用量未记账':'' }}</span>{{ row.quantity }}</div>
       </template>
       <UiButton v-if="vm.prep.undoId" class="text-link" data-action="undo" :data-id="vm.prep.undoId">撤销最近一次准备操作</UiButton>
       <p class="hint">没准备完也可以开始做饭；未处理的食材不会自动增减库存。</p>

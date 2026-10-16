@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import 'konsta/vue/theme.css';
 @import './layout.css';
+@import './notebook.css';
 @theme {
-  --color-brand-primary: #4caf50;
+  --color-brand-primary: #c94d33;
 }

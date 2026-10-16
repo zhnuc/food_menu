@@ -1,6 +1,6 @@
 /* This meal: menu, preparing food (buttons or left/right swipe), seasonings,
  * the shopping list, cooking and finishing. */
-import { C, state, mutate, after } from './context.js';
+import { C, state, render, mutate, after } from './context.js';
 import { toast, sheetView, noteSheet, openScene, closeSheet, sheetOpen } from './sheets.js';
 import { fmt, coverUrl, quantityLabel, unitField, stapleLabels, location } from './helpers.js';
 import { openRecipe } from './recipes.js';
@@ -31,7 +31,7 @@ export function mealModel() {
       ...rows.filter(row=>row.gap).map(row=>({name:row.name,detail:row.gap,tone:'need'}))];
     const recent=state.operations.filter(op=>op.mealId===state.meal.id&&op.status==='active').at(-1);
     vm.prep={done:done.length,total:needs.length,percent:needs.length?done.length/needs.length*100:0,rows,staples:pantry,shopping,
-      ready:counted.filter(need=>C.ready(state,need)).map(need=>({id:need.id,name:need.name,declared:need.declared,quantity:quantityLabel(need)})),undoId:chef?recent?.id || '':''};
+      ready:counted.filter(need=>C.ready(state,need)).map(need=>({id:need.id,name:need.name,declared:need.declared,quantity:quantityLabel(need),fresh:fresh.has(need.id)})),undoId:chef?recent?.id || '':''};
   }
   if(status==='done')vm.record=state.records.find(row=>row.mealId===state.meal.id) || null;
   return {vm};
@@ -54,6 +54,13 @@ function openPrepare(id,type) {
   sheetView(right?'补录这一份食材':'用家里已经记录的','prepare',{vm:{id,type,name:need.name,status:left===null?'本餐用量未明确':'本餐还差 '+fmt(left)+unit,hint:right?'家里已有但没录过，或刚买到，都可以在这里录入。多出的部分会留在厨房。':'厨房已记录 '+fmt(have)+unit+'可用'+(places.length===1?'，在'+location(places[0])+'。':'。'),unknown:Boolean(need.unknown),quantityLabel:right?'本次补录总量':'本餐使用量',preset:preset || '',unitField:right?unitField(need.unit || '克'):null,unitText:unit,place}},openScene('prepare'));
 }
 
+// Food that just became ready is crossed off with a short pen-stroke animation.
+const fresh=new Set();
+function markFresh(id) {
+  const need=state.meal.needs.find(row=>row.id===id);if(!need || !C.ready(state,need))return;
+  fresh.add(id);render();setTimeout(()=>{fresh.delete(id);render();},1600);
+}
+
 // A swipe opens a sheet on release; the click that follows it is ignored.
 export let lastSwipe=0;
 let swipe=null;
@@ -64,7 +71,7 @@ export const actions={
   servings(d) {const row=state.meal.selections.find(row=>row.recipeId===d.id),servings=Math.max(0.5,row.servings+Number(d.delta));return mutate('meal.servings',{recipeId:d.id,servings},()=>C.setServings(state,d.id,servings));},
   lock() {return mutate('meal.lock',{},()=>C.lock(state));},
   prepare(d) {openPrepare(d.id,d.type);},
-  declare(d) {return after(mutate('meal.declare',{needId:d.id},()=>C.declare(state,d.id)),closeSheet);},
+  declare(d) {return after(mutate('meal.declare',{needId:d.id},()=>C.declare(state,d.id)),()=>{closeSheet();markFresh(d.id);});},
   undo(d) {return mutate('meal.undo',{operationId:d.id},()=>C.undo(state,d.id));},
   begin() {return mutate('meal.begin',{},()=>C.begin(state));},
   finish() {return mutate('meal.finish',{},()=>C.finish(state));},
@@ -76,8 +83,10 @@ export const actions={
   'copy-shopping'() {const text=shoppingText();void navigator.clipboard.writeText(text).then(()=>toast('要买的清单已复制，可以发给对方')).catch(()=>toast(text,null,8000));},
 };
 export const forms={
-  prepare(element,values) {return after(mutate('meal.prepare',{needId:element.dataset.id,direction:element.dataset.type,quantity:values.quantity,unit:values.unit,...(values.stock?{stockIds:[values.stock]}:{})},()=>C.prepare(state,element.dataset.id,element.dataset.type,values.quantity,values.unit,values.stock?[values.stock]:undefined)),closeSheet);},
+  prepare(element,values) {return after(mutate('meal.prepare',{needId:element.dataset.id,direction:element.dataset.type,quantity:values.quantity,unit:values.unit,...(values.stock?{stockIds:[values.stock]}:{})},()=>C.prepare(state,element.dataset.id,element.dataset.type,values.quantity,values.unit,values.stock?[values.stock]:undefined)),()=>{closeSheet();markFresh(element.dataset.id);});},
 };
+
+function settle(row) {const shell=row.parentElement;delete shell.dataset.dir;shell.classList.remove('is-armed');}
 
 export function installMeal() {
   // Preparation rows only; storage spaces scroll natively in the kitchen view.
@@ -89,15 +98,22 @@ export function installMeal() {
   document.addEventListener('pointermove',event=>{
     if(!swipe || event.pointerId!==swipe.pointerId)return;
     const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;
-    if(Math.abs(dy)>30&&Math.abs(dy)>Math.abs(dx)){swipe.element.style.transform='';swipe=null;return;}
-    if(swipe.need&&Math.abs(dx)>12){swipe.element.style.transition='none';swipe.element.style.transform=`translateX(${Math.max(-95,Math.min(95,dx))}px)`;}
+    if(Math.abs(dy)>30&&Math.abs(dy)>Math.abs(dx)){swipe.element.style.transform='';settle(swipe.element);swipe=null;return;}
+    if(swipe.need&&Math.abs(dx)>12){
+      swipe.element.style.transition='none';swipe.element.style.transform=`translateX(${Math.max(-95,Math.min(95,dx))}px)`;
+      // The underlay shows which way this goes; crossing the release distance gives a light tap.
+      const shell=swipe.element.parentElement,armed=Math.abs(dx)>=55;
+      shell.dataset.dir=dx<0?'left':'right';shell.classList.toggle('is-armed',armed);
+      if(armed && !swipe.armed)navigator.vibrate?.(10);
+      swipe.armed=armed;
+    }
   });
   document.addEventListener('pointerup',event=>{
     if(!swipe || event.pointerId!==swipe.pointerId)return;
-    const item=swipe;swipe=null;item.element.style.transform='';item.element.style.transition='';
+    const item=swipe;swipe=null;item.element.style.transform='';item.element.style.transition='';settle(item.element);
     const dx=event.clientX-item.x,dy=event.clientY-item.y;
     if(Math.abs(dx)<55 || Math.abs(dy)>35)return;
     lastSwipe=Date.now();try{openPrepare(item.need,dx<0?'left':'right');}catch(error){toast(error.message);}
   });
-  document.addEventListener('pointercancel',()=>{if(swipe){swipe.element.style.transform='';swipe.element.style.transition='';}swipe=null;});
+  document.addEventListener('pointercancel',()=>{if(swipe){swipe.element.style.transform='';swipe.element.style.transition='';settle(swipe.element);}swipe=null;});
 }

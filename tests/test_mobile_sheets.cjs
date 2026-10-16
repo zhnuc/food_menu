@@ -366,3 +366,9 @@ test('share link sends only names, ingredients, date and line',async()=>{
   assert.deepEqual(Object.keys(sent[0].dishes[0]).sort(),['ingredients','name']);
   assert.match(ui.w.document.getElementById('share-url').textContent,/\/s\/abcdefgh12$/);ui.dom.window.close();
 });
+test('food that becomes ready is crossed off with a fresh mark that then settles',async()=>{
+  const ui=setup(lockedPepper());ui.click('nav','page','meal');
+  const need='["猪肉","克"]';ui.click('prepare','id',need);ui.submit({quantity:300});
+  const fresh=ui.w.document.querySelector('.ready-row.is-fresh');assert.ok(fresh,'fresh row');assert.match(fresh.textContent,/猪肉/);
+  await new Promise(resolve=>setTimeout(resolve,1700));assert.equal(ui.w.document.querySelector('.ready-row.is-fresh'),null);ui.dom.window.close();
+});

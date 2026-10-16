@@ -266,9 +266,10 @@ test('Konsta search updates remain usable after a page rerender',()=>{
   ui.click('nav','page','kitchen');input=ui.w.document.querySelector('#stock-search');input.value='猪肉';input.dispatchEvent(new ui.w.Event('input',{bubbles:true}));
   ui.click('space','index','1');assert.match(ui.w.document.querySelector('#stock-results').textContent,/猪肉/);assert.deepEqual(errors,[]);ui.dom.window.close();
 });
-test('Material brand palette is generated from the selected green seed',()=>{
+test('Material brand palette is seeded from tomato and the notebook layer sets the colour roles',()=>{
   const css=fs.readFileSync(path.join(__dirname,'../web/ui/konsta-app.css'),'utf8');
-  assert.ok(/--k-color-primary:\s*(?:#4caf50|rgb\(76\s*,?\s*175\s*,?\s*80\))/.test(css),'Green brand seed must reach the built CSS');
+  assert.ok(/--k-color-primary:\s*(?:#c94d33|rgb\(201\s*,?\s*77\s*,?\s*51\))/i.test(css),'Tomato brand seed must reach the built CSS');
+  assert.match(css,/--k-color-md-light-primary:\s*#c94d33/i);assert.match(css,/--scallion:/);
   assert.match(css,/--k-color-md-light-primary-container:/);assert.match(css,/--k-color-md-light-secondary-container:/);
 });
 

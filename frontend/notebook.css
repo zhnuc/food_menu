@@ -1,0 +1,153 @@
+/* 格子手账: the recipe notebook the two of you keep. Loaded after layout.css and
+ * only restyles it. Colour roles are fixed:
+ *   tomato   — things you can press
+ *   scallion — food that is ready
+ *   yolk     — the one thing to notice on a screen (a highlighter stroke)
+ * Titles and dish names use the phone's own Song typeface (no font download). */
+:root, .k-color-brand-primary {
+  --k-color-md-light-primary: #c94d33;
+  --k-color-md-light-on-primary: #ffffff;
+  --k-color-md-light-primary-container: #fbe3d9;
+  --k-color-md-light-on-primary-container: #7a2a17;
+  --k-color-md-light-secondary: #7a6453;
+  --k-color-md-light-on-secondary: #ffffff;
+  --k-color-md-light-secondary-container: #f3e6d0;
+  --k-color-md-light-on-secondary-container: #3b2a20;
+  --k-color-md-light-surface: #fbf6ec;
+  --k-color-md-light-surface-1: #fffdf8;
+  --k-color-md-light-surface-2: #f4ead8;
+  --k-color-md-light-surface-3: #efe2cc;
+  --k-color-md-light-surface-4: #ecdec6;
+  --k-color-md-light-surface-5: #e8d8bd;
+  --k-color-md-light-surface-variant: #f1e6d4;
+  --k-color-md-light-on-surface: #3b2a20;
+  --k-color-md-light-on-surface-variant: #6b5646;
+  --k-color-md-light-outline: #c9b79e;
+  --k-color-md-light-outline-variant: #e6d8c1;
+}
+:root {
+  --paper: #fbf6ec;
+  --card: #fffdf8;
+  --rule: rgba(160, 120, 70, .10);
+  --tomato: #c94d33;
+  --tomato-soft: #fbe3d9;
+  --yolk: #f7d77a;
+  --yolk-soft: #fff3c9;
+  --scallion: #4f7d4a;
+  --scallion-soft: #e4eedc;
+  --frost: #eef4f7;
+  --frost-ink: #557385;
+  --paper-shadow: 0 1px 0 #ead9bf, 0 8px 18px -12px rgba(91, 52, 24, .38);
+  --serif: 'Noto Serif SC', 'Source Han Serif SC', 'Noto Serif CJK SC', 'Songti SC', 'STSong', 'SimSun', serif;
+}
+
+/* Paper: faint ruled lines, spaced like the body text. */
+body { background: var(--surface-2); }
+.app-shell { background-color: var(--paper); background-image: linear-gradient(var(--rule) 1px, transparent 1px); background-size: 100% 28px; background-position: 0 6px; }
+.app-header, .navbar-background { background: var(--paper) !important; }
+
+/* Type: Song for titles and dish names, sans for everything you scan. */
+h1, h2, .sheet-header h2, .recipe-info h3, .generated-recipe h3, .menu-row strong, .record-card h3, .cooking-card h2, .profile-card h2, .calendar-month h3, .job-group-title h3 { font-family: var(--serif); }
+h1 { font-size: 27px; font-weight: 900; letter-spacing: .01em; }
+h2, .section-label h2 { font-weight: 700; }
+.household > span:last-child { font-family: var(--serif); font-weight: 900; }
+.recipe-info h3, .menu-row strong { font-weight: 700; }
+.subline { color: var(--muted); }
+/* The one highlighter stroke: this meal's title while it is being planned or prepared. */
+#screen:has(.meal-steps) h1 { display: inline; background: linear-gradient(transparent 60%, var(--yolk) 60% 90%, transparent 90%); padding: 0 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+/* Paper sheets: things you act on float, information lies flat. */
+.recipe-card, .prepare-row, .generated-recipe, .idea-banner, .job-row { background: var(--card) !important; box-shadow: var(--paper-shadow) !important; border: 0 !important; }
+.recipe-card.picked { box-shadow: 0 0 0 2px var(--tomato), var(--paper-shadow) !important; }
+.recipe-art, .recipe-art.red, .recipe-art.orange { background: radial-gradient(circle, #fff 56%, #f3e6d0 58%, #f7eedf 100%); border-radius: 50%; width: 92px; height: 92px; align-self: center; }
+.recipe-art img { border-radius: 50%; }
+.generated-cover, .menu-dish { background: radial-gradient(circle, #fff 56%, #f3e6d0 58%); border-radius: 50%; }
+.tag { color: var(--tomato); font-weight: 500; letter-spacing: .04em; }
+.meal-summary { background: var(--card); box-shadow: var(--paper-shadow); }
+.menu-row { border-bottom: 1px dashed var(--line); }
+.settings-list, .calendar-grid, .staple-row, .sync-status { background: var(--card); }
+.search-box { background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.space-tabs button.active { background: var(--tomato); color: #fff; box-shadow: 0 2px 0 #9c3a25; }
+.idea-banner { background: var(--card) !important; }
+.idea-mark { background: var(--yolk-soft); color: var(--tomato); }
+.empty-state { background: var(--card); border: 1px dashed #d9c5a6; }
+
+/* Steps of the meal: dots on a dotted line; the current one is circled in yolk. */
+.meal-steps { margin-top: -4px; }
+.meal-steps li { padding-top: 18px; }
+.meal-steps li:not(:last-child)::after { content: ''; position: absolute; top: 5px; left: calc(50% + 9px); width: calc(100% - 12px); border-top: 2px dotted var(--line); }
+.meal-steps li.done::after { border-top-color: var(--tomato); }
+.meal-steps li::before { left: 50%; right: auto; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--paper); border: 2px solid var(--line); }
+.meal-steps li.done::before { background: var(--tomato); border-color: var(--tomato); }
+.meal-steps li.current::before { background: var(--yolk); border-color: var(--tomato); }
+.meal-steps li.current { color: var(--ink); }
+
+/* Ready means scallion green. */
+.progress-track { background: var(--surface-2); }
+.progress-track span { background: var(--scallion); }
+.ready-row .icon { color: var(--scallion); }
+.calendar-day.marked i { background: var(--tomato); }
+
+/* Shopping list: a sticky note with a strip of tape. */
+.shopping-card { position: relative; background: var(--yolk-soft); border: 1px dashed #e0b84a; border-radius: 6px 18px 18px 18px; margin-top: 24px; }
+.shopping-card::before { content: ''; position: absolute; top: -10px; left: 24px; width: 70px; height: 20px; background: rgba(201, 77, 51, .26); transform: rotate(-4deg); }
+.shopping-heading h3 { font-family: var(--serif); color: #6b4b12; }
+.shopping-copy { background: var(--card); color: var(--tomato); }
+.staple-guess, .staple-estimate, .generation-warning { background: var(--yolk-soft); }
+.staple-row.is-low { background: var(--yolk-soft); }
+.staple-row.is-out, .staple-row.is-missing { background: var(--tomato-soft); }
+.staple-status { background: var(--surface-2); }
+
+/* The fridge: a door with a handle; freezer drawers are cooler. */
+.fridge { position: relative; background: #f4ebdc; border: 2px solid #e2cfb1; border-radius: 26px; }
+.fridge::after { content: ''; position: absolute; right: -3px; top: 70px; width: 5px; height: 52px; border-radius: 3px; background: #d6bf9b; }
+.compartment { background: var(--card); border-bottom: 3px solid #ecdcc2; }
+.compartment.frozen { background: var(--frost); border-bottom-color: #d8e4ea; }
+.compartment.frozen .compartment-label > span { color: var(--frost-ink); }
+.space-edit { background: var(--card); color: var(--tomato); }
+
+/* Swipe underlay: left reveals "use what's at home" in green, right "record it" in yolk. */
+.swipe-shell { background: var(--surface-2); border-radius: 20px; transition: background-color .15s; }
+.swipe-under { color: var(--muted); font-weight: 500; }
+.swipe-under > span { transition: transform .15s, opacity .15s; opacity: .55; }
+.swipe-shell[data-dir="left"] { background: var(--scallion-soft); }
+.swipe-shell[data-dir="left"] .swipe-under > span:last-child { color: var(--scallion); opacity: 1; }
+.swipe-shell[data-dir="right"] { background: var(--yolk-soft); }
+.swipe-shell[data-dir="right"] .swipe-under > span:first-child { color: #8a5a10; opacity: 1; }
+.swipe-shell.is-armed .swipe-under > span { transform: scale(1.12); font-weight: 700; }
+.prepare-guide { background: var(--card); border-style: dashed; }
+.prepare-guide-arrow { color: var(--tomato); }
+.stock-hint em { color: var(--scallion); font-weight: 500; }
+
+/* Ready food is crossed off with a pen stroke; just-finished rows draw it in. */
+.ready-row > span { background: linear-gradient(transparent 52%, rgba(79, 125, 74, .55) 52% 60%, transparent 60%) no-repeat 0 0 / 100% 100%; width: fit-content; flex: 0 1 auto; margin-right: auto; color: var(--muted); }
+.ready-row.is-fresh { animation: fresh-row 1.4s ease; }
+.ready-row.is-fresh > span { animation: cross-off .5s .15s ease-out both; }
+@keyframes cross-off { from { background-size: 0 100%; color: var(--ink); } }
+@keyframes fresh-row { from { background: var(--scallion-soft); } }
+
+/* Bottom bar and messages. */
+.bottom-nav { background: var(--card); box-shadow: 0 -1px 0 var(--line); }
+.toast { background: #3b2a20; color: #fbf3e6; }
+.toast > button { color: var(--yolk); }
+.nav-count { background: var(--tomato); }
+dialog#sheet { background: var(--paper); }
+.sheet-content { background: var(--paper); }
+dialog::backdrop { background: rgba(59, 42, 32, .32); }
+.invite-code { font-family: var(--serif); color: var(--tomato); background: var(--card); }
+.record-date { background: var(--card); color: var(--tomato); box-shadow: var(--paper-shadow); }
+.profile-stats strong { font-family: var(--serif); color: var(--tomato); }
+.detail-steps li::before, .generated-steps li::before { background: var(--yolk-soft); color: #8a5a10; font-family: var(--serif); }
+.sticky-meal-link { background: var(--card); box-shadow: 0 10px 28px rgba(91, 52, 24, .22); }
+.sticky-meal-link button { background: var(--tomato); }
+.edit-menu-button { background: var(--card); color: var(--tomato); }
+.cancel-meal-button, .delete-space-button { background: transparent; border-style: dashed; }
+.generation-notice.is-ready, .generation-progress.is-ready, .job-status.tone-ready { background: var(--yolk-soft); }
+.generation-notice.is-failed, .generation-progress.is-failed, .job-status.tone-failed { background: var(--tomato-soft); }
+.generation-notice { background: var(--card); box-shadow: var(--paper-shadow); }
+.generation-chip.is-meal { background: var(--tomato); border-color: var(--tomato); }
+.form-error { color: #a3321c; }
+/* Staple status follows the colour roles: there = green, low = yolk-brown, out = tomato. */
+.staple-status button[aria-pressed="true"] { background: var(--scallion); color: #fff; }
+.staple-row.is-low .staple-status button[aria-pressed="true"] { background: #b07a17; }
+.staple-row.is-out .staple-status button[aria-pressed="true"], .staple-row.is-missing .staple-status button[aria-pressed="true"] { background: var(--tomato); }
