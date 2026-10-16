@@ -1,0 +1,18 @@
+{
+  "name": "together-kitchen-video",
+  "private": true,
+  "description": "Tools for recording the product demo video. Not part of the app.",
+  "type": "module",
+  "devDependencies": {
+    "playwright-core": "^1.50.0"
+  },
+  "dependencies": {
+    "@remotion/bundler": "^4.0.536",
+    "@remotion/cli": "^4.0.536",
+    "@remotion/renderer": "^4.0.536",
+    "@remotion/transitions": "^4.0.536",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.536"
+  }
+}
