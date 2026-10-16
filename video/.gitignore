@@ -3,3 +3,4 @@ out/
 *.webm
 music/*.mp4
 public/music/
+music/
