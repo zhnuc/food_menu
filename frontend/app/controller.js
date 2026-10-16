@@ -48,7 +48,6 @@ const shellActions={
   role(d) {
     if(d.role===state.role)return;
     transact(()=>{state.role=d.role;if(state.page==='kitchen'&&d.role==='foodie')state.page='recipes';},false);
-    toast(d.role==='chef'?'现在是主厨：管厨房、准备食材、开火':'现在是美食家：点想吃的菜、看这一餐');
   },
 };
 // One owner per action and per form; a duplicate name is a wiring mistake.

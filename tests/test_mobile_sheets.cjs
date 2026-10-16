@@ -382,9 +382,9 @@ test('the shopping list is ticked off in the shop without touching the kitchen',
   ui.click('role','role','foodie');ui.click('nav','page','meal');ui.click('shop','name','青椒');
   state=ui.saved().state;assert.deepEqual(state.meal.bought,[]);ui.dom.window.close();
 });
-test('switching role says who you are now and tints the page',()=>{
+test('switching role tints the page without a toast',()=>{
   const ui=setup();ui.click('role','role','foodie');
-  assert.equal(ui.w.document.documentElement.dataset.role,'foodie');assert.match(ui.w.document.getElementById('toast').textContent,/现在是美食家/);
+  assert.equal(ui.w.document.documentElement.dataset.role,'foodie');assert.equal(ui.w.document.getElementById('toast').hidden,true,'no toast on switching');
   assert.equal(ui.find('role','role','foodie').getAttribute('aria-pressed'),'true');ui.dom.window.close();
 });
 test('core shop validates and keeps one entry per item',()=>{
