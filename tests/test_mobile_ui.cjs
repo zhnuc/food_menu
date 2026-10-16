@@ -24,7 +24,7 @@ function setup(initial,legacy,account) {
   return {dom,w,find,click,submit,saved};
 }
 test('home renders four main destinations with illustrated icons and a clean kitchen',()=>{
-  const ui=setup();assert.equal(ui.w.document.querySelectorAll('#navigation button').length,4);assert.equal(ui.w.document.querySelector('[data-konsta="app"]').dataset.uiTheme,'material-green');assert.ok(ui.w.document.querySelector('[data-konsta="tabbar"]'));assert.ok(ui.w.document.querySelector('[data-konsta="segmented"]'));assert.equal(ui.w.document.querySelectorAll('#navigation img').length,4);assert.match(ui.w.document.querySelector('.brand-mark img').src,/navigation\/v1\/128\/logo.png/);assert.match(ui.w.document.body.textContent,/冷藏上层/);assert.match(ui.w.document.body.textContent,/可用 500克/);ui.dom.window.close();
+  const ui=setup();assert.equal(ui.w.document.querySelectorAll('#navigation button').length,4);assert.equal(ui.w.document.querySelector('[data-konsta="app"]').dataset.uiTheme,'material-green');assert.ok(ui.w.document.querySelector('[data-konsta="tabbar"]'));assert.ok(ui.w.document.querySelector('[data-konsta="role-pill"] [data-role="foodie"]'));assert.equal(ui.w.document.documentElement.dataset.role,'chef');assert.equal(ui.w.document.querySelectorAll('#navigation img').length,4);assert.match(ui.w.document.querySelector('.brand-mark img').src,/navigation\/v1\/128\/logo.png/);assert.match(ui.w.document.body.textContent,/冷藏上层/);assert.match(ui.w.document.body.textContent,/可用 500克/);ui.dom.window.close();
 });
 
 test('production native settings hide server configuration and permit explicit offline logout',async()=>{

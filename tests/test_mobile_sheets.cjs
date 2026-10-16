@@ -372,3 +372,22 @@ test('food that becomes ready is crossed off with a fresh mark that then settles
   const fresh=ui.w.document.querySelector('.ready-row.is-fresh');assert.ok(fresh,'fresh row');assert.match(fresh.textContent,/猪肉/);
   await new Promise(resolve=>setTimeout(resolve,1700));assert.equal(ui.w.document.querySelector('.ready-row.is-fresh'),null);ui.dom.window.close();
 });
+test('the shopping list is ticked off in the shop without touching the kitchen',()=>{
+  const ui=setup(lockedPepper());ui.click('nav','page','meal');
+  const stocks=JSON.stringify(ui.saved().state.stocks);
+  ui.click('shop','name','青椒');
+  let state=ui.saved().state;assert.deepEqual(state.meal.bought,['青椒']);assert.equal(JSON.stringify(state.stocks),stocks);
+  const items=[...ui.w.document.querySelectorAll('.shopping-card li')];assert.ok(items.at(-1).classList.contains('bought'),'bought sinks to the bottom');
+  assert.match(ui.w.document.querySelector('.shopping-note').textContent,/右滑补录/);
+  ui.click('role','role','foodie');ui.click('nav','page','meal');ui.click('shop','name','青椒');
+  state=ui.saved().state;assert.deepEqual(state.meal.bought,[]);ui.dom.window.close();
+});
+test('switching role says who you are now and tints the page',()=>{
+  const ui=setup();ui.click('role','role','foodie');
+  assert.equal(ui.w.document.documentElement.dataset.role,'foodie');assert.match(ui.w.document.getElementById('toast').textContent,/现在是美食家/);
+  assert.equal(ui.find('role','role','foodie').getAttribute('aria-pressed'),'true');ui.dom.window.close();
+});
+test('core shop validates and keeps one entry per item',()=>{
+  const s=lockedPepper();C.shop(s,'盐',true);C.shop(s,'盐',true);assert.deepEqual(s.meal.bought,['盐']);
+  assert.throws(()=>C.shop(s,'',true),/清单/);const d=C.seed();assert.throws(()=>C.shop(d,'盐',true),/餐次/);
+});

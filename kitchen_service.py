@@ -294,7 +294,7 @@ def apply(bundle, kind, payload, role, meal_id):
         raise KitchenError('请选择有效角色')
     if kind.startswith('meal.') and meal_id != meal['id']:
         raise KitchenError('当前餐次已变化，请刷新后重试', 409)
-    if role != 'chef' and kind not in ('meal.pick', 'meal.select', 'meal.servings', 'record.photo'):
+    if role != 'chef' and kind not in ('meal.pick', 'meal.select', 'meal.servings', 'meal.shop', 'record.photo'):
         raise KitchenError('请切换到主厨来操作', 403)
 
     def phase(expected):
@@ -381,6 +381,15 @@ def apply(bundle, kind, payload, role, meal_id):
                 op['allocations'].append({'stockId': stock['id'], 'quantity': take})
         state['operations'].append(op)
         return op
+    elif kind == 'meal.shop':
+        # A shared shopping checklist: ticking an item records nothing in the kitchen.
+        if meal['status'] not in ('locked', 'cooking'):
+            raise KitchenError('餐次状态已变化，请刷新后重试', 409)
+        name, bought = payload.get('name'), payload.get('bought')
+        if not isinstance(name, str) or not name.strip() or len(name) > 60 or not isinstance(bought, bool):
+            raise KitchenError('清单项目不正确')
+        items = [item for item in meal.get('bought', []) if item != name.strip()]
+        meal['bought'] = items + [name.strip()] if bought else items
     elif kind == 'meal.declare':
         phase('locked')
         need = find(meal['needs'], payload.get('needId'), '这项食材')

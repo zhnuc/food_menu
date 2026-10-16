@@ -201,6 +201,15 @@ class KitchenTests(unittest.TestCase):
             with self.assertRaises(AccountError):self.store.share(self.token,bad)
         self.assertIsNone(self.store.shared('missing-token'))
 
+    def test_shopping_ticks_are_shared_any_role_and_leave_stock_alone(self):
+        with self.assertRaises(AccountError):self.command('meal.shop',{'name':'青椒','bought':True})
+        self.lock();stocks=self.state()['stocks']
+        self.command('meal.shop',{'name':'青椒','bought':True},role='foodie')
+        self.assertEqual(self.state()['meal']['bought'],['青椒']);self.assertEqual(self.state()['stocks'],stocks)
+        self.command('meal.shop',{'name':'青椒','bought':False})
+        self.assertEqual(self.state()['meal']['bought'],[])
+        with self.assertRaises(AccountError):self.command('meal.shop',{'name':'青椒','bought':'yes'})
+
     def test_trial_recipe_flag_must_be_boolean(self):
         card=copy.deepcopy(self.current()['snapshot']['recipeData']['recipes'][0]);card['trial']='yes'
         with self.assertRaises(AccountError):self.command('recipe.upsert',{'recipe':card})

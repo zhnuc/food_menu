@@ -35,7 +35,7 @@ function syncNote() {
 const pages={kitchen:kitchen.kitchenModel,recipes:recipes.recipesModel,meal:meal.mealModel,mine:records.mineModel};
 function renderPage() {
   if(state.role==='foodie' && state.page==='kitchen') state.page='recipes';
-  window.KonstaUI.roles(state.role);
+  window.KonstaUI.roles(state.role,account.avatarModel(A.user));
   const tabs=[...(state.role==='chef'?[['kitchen','厨房','kitchen']]:[]),['recipes',state.role==='chef'?'菜谱':'点菜',state.role==='chef'?'recipes':'order'],['meal','这一餐','meal'],['mine','我的','mine']];
   window.KonstaUI.navigation(tabs.map(([page,label,graphic])=>`<button data-action="nav" data-page="${page}" class="${state.page===page?'active':''}" ${state.page===page?'aria-current="page"':''}><img class="navigation-image" src="/assets/navigation/v1/128/${graphic}.png" width="32" height="32" alt=""><span>${label}</span>${page==='meal'&&state.meal.selections.length?`<b class="nav-count">${state.meal.selections.length}</b>`:''}</button>`).join(''));
   const page=pages[state.page]?state.page:'kitchen';
@@ -45,7 +45,11 @@ function renderPage() {
 const shellActions={
   close() {closeSheet();},
   nav(d) {transact(()=>{state.page=d.page;},false);window.scrollTo({top:0,behavior:'instant'});},
-  role(d) {transact(()=>{state.role=d.role;if(state.page==='kitchen'&&d.role==='foodie')state.page='recipes';},false);},
+  role(d) {
+    if(d.role===state.role)return;
+    transact(()=>{state.role=d.role;if(state.page==='kitchen'&&d.role==='foodie')state.page='recipes';},false);
+    toast(d.role==='chef'?'现在是主厨：管厨房、准备食材、开火':'现在是美食家：点想吃的菜、看这一餐');
+  },
 };
 // One owner per action and per form; a duplicate name is a wiring mistake.
 function merge(...maps) {

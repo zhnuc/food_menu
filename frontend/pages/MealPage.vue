@@ -64,8 +64,15 @@ const steps=['选菜','备菜','烹饪','完成'];
       <div class="progress-track"><span :style="{width:vm.prep.percent+'%'}"></span></div>
 
       <section v-if="vm.prep.shopping.length" class="shopping-card" aria-label="要买的东西">
-        <div class="shopping-heading"><h3><UiIcon name="basket" />要买 · {{ vm.prep.shopping.length }} 项</h3><button class="shopping-copy" data-action="copy-shopping">复制清单</button></div>
-        <ul><li v-for="item in vm.prep.shopping" :key="item.name" :class="'tone-'+item.tone"><span>{{ item.name }}</span><small>{{ item.detail }}</small></li></ul>
+        <div class="shopping-heading"><h3><UiIcon name="basket" />要买 · {{ vm.prep.shopping.filter(item=>!item.bought).length }} 项</h3><button class="shopping-copy" data-action="copy-shopping">复制清单</button></div>
+        <ul>
+          <li v-for="item in vm.prep.shopping" :key="item.name" :class="['tone-'+item.tone,{bought:item.bought}]">
+            <button type="button" data-action="shop" :data-name="item.name" :data-bought="String(item.bought)" :aria-pressed="String(item.bought)" :aria-label="(item.bought?'取消勾选 ':'买到了 ')+item.name">
+              <span class="shop-box" aria-hidden="true"><UiIcon v-if="item.bought" name="check" /></span><span class="shop-name">{{ item.name }}</span><small>{{ item.detail }}</small>
+            </button>
+          </li>
+        </ul>
+        <p v-if="vm.prep.shopping.some(item=>item.bought)" class="shopping-note">勾掉只记一下买到了，回家后右滑补录进厨房。</p>
       </section>
 
       <template v-if="vm.prep.rows.length">

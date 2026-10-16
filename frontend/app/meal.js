@@ -27,8 +27,10 @@ export function mealModel() {
         label:info.estimated?'可能快用完':info.counted?'家里有（记了数量）':stapleLabels[info.status],stockId:info.counted?.id || '',
         usage:info.estimated?`这瓶已做 ${info.uses} 顿，前几瓶平均 ${info.expected} 顿`:info.counted?`家里记了 ${fmt(C.available(state,info.counted))}${info.counted.unit} · ${amount}`:amount};
     });
+    // Ticked items (shared by everyone in the household) sink to the bottom.
+    const bought=new Set(state.meal.bought || []);
     const shopping=[...pantry.filter(row=>row.status!=='full').map(row=>({name:row.name,detail:row.estimated?'估计快用完了':{low:'快用完了',out:'用完了',missing:'家里没记录'}[row.status],tone:row.status})),
-      ...rows.filter(row=>row.gap).map(row=>({name:row.name,detail:row.gap,tone:'need'}))];
+      ...rows.filter(row=>row.gap).map(row=>({name:row.name,detail:row.gap,tone:'need'}))].map(item=>({...item,bought:bought.has(item.name)})).sort((a,b)=>a.bought-b.bought);
     const recent=state.operations.filter(op=>op.mealId===state.meal.id&&op.status==='active').at(-1);
     vm.prep={done:done.length,total:needs.length,percent:needs.length?done.length/needs.length*100:0,rows,staples:pantry,shopping,
       ready:counted.filter(need=>C.ready(state,need)).map(need=>({id:need.id,name:need.name,declared:need.declared,quantity:quantityLabel(need),fresh:fresh.has(need.id)})),undoId:chef?recent?.id || '':''};
@@ -37,8 +39,8 @@ export function mealModel() {
   return {vm};
 }
 function shoppingText() {
-  const prep=mealModel().vm.prep;if(!prep?.shopping.length)throw Error('这一餐暂时不用买东西');
-  return '要买：'+prep.shopping.map(item=>`${item.name}（${item.detail}）`).join('、');
+  const left=mealModel().vm.prep?.shopping.filter(item=>!item.bought) || [];if(!left.length)throw Error('要买的都买齐了');
+  return '要买：'+left.map(item=>`${item.name}（${item.detail}）`).join('、');
 }
 
 // Left: use food the kitchen has on record. Right: record food never counted or just bought.
@@ -80,6 +82,7 @@ export const actions={
   'confirm-unlock'() {return after(mutate('meal.unlock',{},()=>C.unlock(state)),closeSheet);},
   'cancel-meal'() {noteSheet('这餐先不做了？','留给这餐的食材会恢复可用，已经补录的食材仍留在厨房。',[{tone:'warm',label:'确认取消这一餐',action:'confirm-cancel'}]);},
   'confirm-cancel'() {return after(mutate('meal.cancel',{},()=>C.cancel(state)),closeSheet);},
+  shop(d) {return mutate('meal.shop',{name:d.name,bought:d.bought!=='true'},()=>C.shop(state,d.name,d.bought!=='true'));},
   'copy-shopping'() {const text=shoppingText();void navigator.clipboard.writeText(text).then(()=>toast('要买的清单已复制，可以发给对方')).catch(()=>toast(text,null,8000));},
 };
 export const forms={

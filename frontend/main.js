@@ -2,9 +2,10 @@
  * The controller owns state and actions; this module owns presentation only. */
 import { h, render } from 'vue';
 import { kApp, kProvider as kKonstaProvider, kNavbar, kButton,
-  kSegmented, kSegmentedButton, kTabbar, kTabbarLink, kToolbarPane } from 'konsta/vue';
+  kTabbar, kTabbarLink, kToolbarPane } from 'konsta/vue';
 import './theme.css';
 import KitchenPage from './pages/KitchenPage.vue';
+import PrivateImage from './components/PrivateImage.vue';
 import RecipesPage from './pages/RecipesPage.vue';
 import MealPage from './pages/MealPage.vue';
 import MinePage from './pages/MinePage.vue';
@@ -87,12 +88,15 @@ window.KonstaUI={
     const status=sync && h('p',{class:'hint sync-status',role:'status'},[sync.text,sync.action?h('button',{class:'sync-action','data-action':sync.action},sync.label):null]);
     render(provider(h('div',{class:id==='sheet-body'?'sheet-content':'ui-region'},[id==='screen'?h('div',{key:scene,class:'page-enter'},[status,content]):content])),target);
   },
-  roles(role) {
+  // A small pill: your own avatar, then the two roles. The role also tints the
+  // page (tomato for the chef, caramel for the foodie) through <html data-role>.
+  roles(role,me={initial:'我',image:''}) {
+    document.documentElement.dataset.role=role;
     const target=document.getElementById('role-control');
-    render(provider(h(kSegmented,{strong:true,rounded:true,'data-konsta':'segmented'},
-      {default:()=>[['chef','主厨'],['foodie','美食家']].map(([value,label])=>h(kSegmentedButton,
-        {component:'button',type:'button',active:role===value,'aria-pressed':String(role===value),'data-action':'role','data-role':value},
-        {default:()=>label}))})),target);
+    render(provider(h('div',{class:'role-pill',role:'group','aria-label':'切换身份','data-konsta':'role-pill'},[
+      h('span',{class:'role-avatar','aria-hidden':'true'},me.image?[h(PrivateImage,{url:me.image})]:[me.initial]),
+      ...[['chef','主厨'],['foodie','美食家']].map(([value,label])=>h('button',
+        {type:'button',class:role===value?'on':'','aria-pressed':String(role===value),'data-action':'role','data-role':value},label))])),target);
   },
   navigation(html) {
     const template=document.createElement('template');template.innerHTML=html;

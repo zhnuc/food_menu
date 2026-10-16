@@ -151,3 +151,44 @@ dialog::backdrop { background: rgba(59, 42, 32, .32); }
 .staple-status button[aria-pressed="true"] { background: var(--scallion); color: #fff; }
 .staple-row.is-low .staple-status button[aria-pressed="true"] { background: #b07a17; }
 .staple-row.is-out .staple-status button[aria-pressed="true"], .staple-row.is-missing .staple-status button[aria-pressed="true"] { background: var(--tomato); }
+
+/* ---------- Batch 2 ---------- */
+/* Who you are right now: your avatar and the two roles in one small pill. */
+.role-control { width: auto; }
+.role-pill { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.role-avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; background: var(--yolk-soft); color: #8a5a10; font-family: var(--serif); font-weight: 700; font-size: 14px; flex-shrink: 0; }
+.role-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.role-pill button { min-height: 32px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.role-pill button.on { background: var(--primary); color: #fff; font-weight: 600; }
+/* The foodie's page is caramel instead of tomato, so the role is visible everywhere. */
+:root[data-role="foodie"], :root[data-role="foodie"] .k-color-brand-primary {
+  --k-color-md-light-primary: #9a5b14;
+  --k-color-md-light-primary-container: #fbeacb;
+  --k-color-md-light-on-primary-container: #5e3608;
+  --tomato: #9a5b14;
+  --tomato-soft: #fbeacb;
+}
+
+/* Shopping list you tick off in the shop; ticks are shared, the kitchen is untouched. */
+.shopping-card li { padding: 0; }
+.shopping-card li > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.shopping-card .shop-name { flex: 1; min-width: 0; }
+.shop-box { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid #c9a24a; background: var(--card); flex-shrink: 0; }
+.shop-box .icon { width: 16px; height: 16px; color: #fff; stroke-width: 2.6; }
+.shopping-card li.bought .shop-box { background: var(--scallion); border-color: var(--scallion); }
+.shopping-card li.bought .shop-name { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(79, 125, 74, .7); text-decoration-thickness: 2px; }
+.shopping-card li.bought small { opacity: .6; }
+.shopping-note { margin: 8px 0 0; font-size: 12px; color: #7a6230; }
+
+/* Empty states are notes pinned to the page. */
+.empty-state { position: relative; background: var(--card); border: 0; border-radius: 4px; box-shadow: var(--paper-shadow); transform: rotate(-.6deg); margin: 28px 4px 20px; padding: 34px 20px 26px; }
+.empty-state::before { content: ''; position: absolute; top: -10px; left: 50%; width: 76px; height: 20px; margin-left: -38px; background: rgba(247, 215, 122, .7); transform: rotate(2deg); }
+.empty-state h2 { font-family: var(--serif); font-size: 20px; }
+.empty-state > p { font-family: var(--serif); color: var(--muted); }
+.empty-state > .icon { color: var(--tomato); }
+
+/* Ingredient pictures sit on round white stickers, so mixed art styles still match. */
+.food-emoji { width: 38px; height: 38px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px #fff, 0 2px 6px -2px rgba(91, 52, 24, .45); }
+.food-emoji .ingredient-image { width: 28px; height: 28px; }
+.food-tile .food-emoji { width: 34px; height: 34px; }
+.food-tile .food-emoji .ingredient-image { width: 25px; height: 25px; }

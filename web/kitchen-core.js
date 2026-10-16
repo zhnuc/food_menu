@@ -150,6 +150,13 @@
     }
     state.operations.push(op);return op;
   }
+  // Shared shopping checklist; ticking an item does not touch the kitchen.
+  function shop(state,name,bought) {
+    if(!['locked','cooking'].includes(state.meal.status)) throw Error('餐次状态已变化，请刷新后重试');
+    if(typeof name!=='string' || !name.trim() || name.length>60 || typeof bought!=='boolean') throw Error('清单项目不正确');
+    const items=(state.meal.bought || []).filter(item => item!==name.trim());
+    state.meal.bought=bought ? [...items,name.trim()] : items;
+  }
   function declare(state,id) {requirePreparing(state);const need=findNeed(state,id);if(!need.unknown) throw Error('请按明确数量准备这项食材');need.declared=true;}
   function undo(state,id) {
     requirePreparing(state);
@@ -283,6 +290,6 @@
     for(let i=pool.length-1;i>0;i--) {const j=Math.floor(random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
     return [...locked,...pool.slice(0,target-locked.length)];
   }
-  const api={uid,seed,clone,foodName,amount,available,reserved,remaining,allocations,ready,matching,isStatus,stapleName,water,staple,stapleStatus,stapleInfo,estimate,setStapleStatus,totalAvailable,toggleDish,setServings,needsFor,draftDishes,lock,unlock,prepare,declare,undo,begin,finish,cancel,newMeal,addStock,reduceStock,sample,layoutZones,setLayout,moveStock,updateSpace,deleteSpace};
+  const api={uid,seed,clone,foodName,amount,available,reserved,remaining,allocations,ready,matching,isStatus,stapleName,water,staple,stapleStatus,stapleInfo,estimate,setStapleStatus,totalAvailable,toggleDish,setServings,needsFor,draftDishes,lock,unlock,shop,prepare,declare,undo,begin,finish,cancel,newMeal,addStock,reduceStock,sample,layoutZones,setLayout,moveStock,updateSpace,deleteSpace};
   if(typeof module!=='undefined') module.exports=api;else globalThis.KitchenCore=api;
 })();
