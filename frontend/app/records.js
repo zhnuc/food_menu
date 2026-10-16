@@ -29,36 +29,51 @@ export function mineModel() {
 
 function showRecord(record) {sheetView('这一餐，值得留念','record',{vm:{id:record.id,when:`${new Date(record.at).toLocaleString('zh-CN')} · ${record.dishes.length} 道菜`,dishes:record.dishes.map(dish=>dish.name),photo:record.photo || '',unrecorded:record.unrecorded.length>0}},'record-'+record.id);}
 
+// Share cards use the notebook colours: paper, soy-brown ink, tomato accents.
+const ink={paper:'#fbf6ec',frame:'#e0cfb3',text:'#3b2a20',muted:'#8a7563',tomato:'#c94d33',rule:'#ebdfcb',yolk:'#f7d77a',serif:'"Songti SC","Noto Serif SC","SimSun",serif',sans:'"PingFang SC","Microsoft YaHei",sans-serif'};
+function paper(ctx,width,height) {
+  ctx.fillStyle=ink.paper;ctx.fillRect(0,0,width,height);
+  // Faint ruled lines, like the app's own paper.
+  ctx.strokeStyle='rgba(160,120,70,.10)';ctx.lineWidth=1;
+  for(let y=56;y<height-30;y+=34){ctx.beginPath();ctx.moveTo(30,y);ctx.lineTo(width-30,y);ctx.stroke();}
+  ctx.strokeStyle=ink.frame;ctx.lineWidth=2;ctx.strokeRect(25,25,width-50,height-50);
+}
 async function makeMenuCard(dishes,record,line=defaultLine) {
   let photo=null;
   if(record?.photo) {photo=new Image();photo.src=window.PrivateAssets?.valid(record.photo)?await PrivateAssets.load(record.photo):record.photo;if(!photo.src)throw Error('照片尚未下载，请联网打开后再试');await photo.decode();}
-  const offset=photo?405:0;
-  const canvas=document.createElement('canvas');canvas.width=750;canvas.height=390+dishes.length*86+offset;const ctx=canvas.getContext('2d');
-  ctx.fillStyle='#f8f6ef';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.strokeStyle='#bac7ad';ctx.lineWidth=2;ctx.strokeRect(25,25,700,canvas.height-50);
-  ctx.fillStyle='#365b46';ctx.font='34px serif';ctx.fillText('一起吃饭',65,100);ctx.font='58px serif';ctx.fillText(record?'这一餐的烟火':'今天这一餐',65,190);
-  ctx.font='19px sans-serif';ctx.fillStyle='#8d9581';ctx.fillText(record?new Date(record.at).toLocaleDateString('zh-CN'):new Date().toLocaleDateString('zh-CN'),65,240);
+  const offset=photo?405:0,note=line.trim();
+  const canvas=document.createElement('canvas');canvas.width=750;canvas.height=420+dishes.length*86+offset;const ctx=canvas.getContext('2d');
+  paper(ctx,canvas.width,canvas.height);
+  ctx.fillStyle=ink.muted;ctx.font=`26px ${ink.serif}`;ctx.fillText('一起吃饭',65,100);
+  const title=record?'这一餐的烟火':'今天这一餐';
+  ctx.font=`bold 62px ${ink.serif}`;const titleWidth=ctx.measureText(title).width;
+  ctx.fillStyle=ink.yolk;ctx.fillRect(60,168,titleWidth+10,20);   // the highlighter stroke
+  ctx.fillStyle=ink.text;ctx.fillText(title,65,190);
+  ctx.font=`20px ${ink.sans}`;ctx.fillStyle=ink.muted;ctx.fillText(new Date(record?record.at:Date.now()).toLocaleDateString('zh-CN'),65,240);
   if(photo){const scale=Math.min(620/photo.naturalWidth,350/photo.naturalHeight),width=photo.naturalWidth*scale,height=photo.naturalHeight*scale;ctx.drawImage(photo,65+(620-width)/2,275+(350-height)/2,width,height);}
-  dishes.forEach((dish,index)=>{const y=315+offset+index*86;ctx.fillStyle='#c86d45';ctx.font='20px serif';ctx.fillText(String(index+1).padStart(2,'0'),65,y);ctx.fillStyle='#273e34';ctx.font='31px serif';ctx.fillText(dish.name,112,y,550);ctx.strokeStyle='#e1e4d6';ctx.beginPath();ctx.moveTo(65,y+29);ctx.lineTo(685,y+29);ctx.stroke();});
-  ctx.font='20px serif';ctx.fillStyle='#89967e';ctx.fillText(line,65,canvas.height-65,620);return canvas.toDataURL('image/png');
+  dishes.forEach((dish,index)=>{const y=315+offset+index*86;ctx.fillStyle=ink.tomato;ctx.font=`22px ${ink.serif}`;ctx.fillText(String(index+1).padStart(2,'0'),65,y);ctx.fillStyle=ink.text;ctx.font=`bold 32px ${ink.serif}`;ctx.fillText(dish.name,112,y,550);ctx.strokeStyle=ink.rule;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(65,y+29);ctx.lineTo(685,y+29);ctx.stroke();});
+  // The note is the point of the card, so it is large and tomato red.
+  ctx.fillStyle=ink.tomato;ctx.font=`bold 34px ${ink.serif}`;ctx.textAlign='center';ctx.fillText(note,canvas.width/2,canvas.height-70,620);ctx.textAlign='start';
+  return canvas.toDataURL('image/png');
 }
 // The family menu: saved recipes laid out like a restaurant menu. Only dish names
 // and main ingredients; never stock, members or shopping.
 function makeBookCard(cards) {
   const shown=cards.slice(0,30),rest=cards.length-shown.length;
   const canvas=document.createElement('canvas');canvas.width=750;canvas.height=400+shown.length*92+(rest?60:0);const ctx=canvas.getContext('2d');
-  ctx.fillStyle='#f8f6ef';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.strokeStyle='#bac7ad';ctx.lineWidth=2;ctx.strokeRect(25,25,700,canvas.height-50);ctx.strokeRect(37,37,676,canvas.height-74);
-  ctx.textAlign='center';ctx.fillStyle='#8d9581';ctx.font='19px serif';ctx.fillText('— MENU —',375,105);
-  ctx.fillStyle='#365b46';ctx.font='54px serif';ctx.fillText((A.user?A.household?.name:'') || '我们家的菜单',375,175,600);
-  ctx.fillStyle='#8d9581';ctx.font='20px sans-serif';ctx.fillText(`${cards.length} 道家常味道 · 想吃哪道告诉我`,375,222,600);
-  ctx.strokeStyle='#e1e4d6';ctx.beginPath();ctx.moveTo(275,262);ctx.lineTo(475,262);ctx.stroke();
+  paper(ctx,canvas.width,canvas.height);ctx.strokeRect(37,37,676,canvas.height-74);
+  ctx.textAlign='center';ctx.fillStyle=ink.muted;ctx.font=`20px ${ink.serif}`;ctx.fillText('— MENU —',375,105);
+  ctx.fillStyle=ink.text;ctx.font=`bold 54px ${ink.serif}`;ctx.fillText((A.user?A.household?.name:'') || '我们家的菜单',375,175,600);
+  ctx.fillStyle=ink.muted;ctx.font=`20px ${ink.sans}`;ctx.fillText(`${cards.length} 道家常味道 · 想吃哪道告诉我`,375,222,600);
+  ctx.strokeStyle=ink.tomato;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(305,262);ctx.lineTo(445,262);ctx.stroke();
   shown.forEach((card,index)=>{
     const y=320+index*92;
-    ctx.fillStyle='#273e34';ctx.font='31px serif';ctx.fillText(card.name,375,y,600);
-    ctx.fillStyle='#89967e';ctx.font='18px sans-serif';ctx.fillText(card.ingredients.slice(0,4).map(row=>row.name).join(' · '),375,y+34,600);
+    ctx.fillStyle=ink.text;ctx.font=`bold 31px ${ink.serif}`;ctx.fillText(card.name,375,y,600);
+    ctx.fillStyle=ink.muted;ctx.font=`18px ${ink.sans}`;ctx.fillText(card.ingredients.slice(0,4).map(row=>row.name).join(' · '),375,y+34,600);
   });
-  ctx.fillStyle='#89967e';
-  if(rest){ctx.font='20px serif';ctx.fillText(`还有 ${rest} 道，来家里慢慢点`,375,320+shown.length*92+10);}
-  ctx.font='20px serif';ctx.fillText('一起吃饭',375,canvas.height-65);return canvas.toDataURL('image/png');
+  ctx.fillStyle=ink.muted;
+  if(rest){ctx.font=`20px ${ink.serif}`;ctx.fillText(`还有 ${rest} 道，来家里慢慢点`,375,320+shown.length*92+10);}
+  ctx.fillStyle=ink.tomato;ctx.font=`22px ${ink.serif}`;ctx.fillText('一起吃饭',375,canvas.height-65);return canvas.toDataURL('image/png');
 }
 // A share card for a past meal (with its photo), the meal being planned, or the family menu.
 function presentShare() {
@@ -110,7 +125,7 @@ export const actions={
   'share-line'() {
     const value=($('share-line')?.value || '').trim().slice(0,30);
     if(!shareContext || shareContext.kind==='book')return;
-    shareContext.line=value || defaultLine;shareContext.link='';return drawShare();
+    shareContext.line=value || defaultLine;shareContext.link='';shareContext.busy=true;presentShare();return drawShare().then(()=>toast(value?'已写进图片底部':'已恢复默认的话'));
   },
   'download-share'() {const a=document.createElement('a');a.href=shareImage;a.download=shareContext?.kind==='book'?'一起吃饭-家庭菜单.png':'一起吃饭-菜单.png';a.click();},
   export() {const blob=new Blob([JSON.stringify(store.snapshot(savedRecipes().filter(card=>!card.id.startsWith('demo-'))),null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='一起吃饭-食谱备份.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},

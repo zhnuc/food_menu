@@ -31,7 +31,7 @@ const isSelected=value=>String(value)===String(current.value[0]);
         <option v-for="[value,text] in choices" :key="value" :value="value" :selected="isSelected(value)">{{ text }}</option>
       </select>
       <button type="button" class="select-trigger" role="combobox" :aria-label="label" aria-expanded="false" aria-haspopup="listbox" :aria-controls="id" data-action="select-toggle">
-        <span class="select-value">{{ current[1] }}</span><span aria-hidden="true">⌄</span>
+        <span class="select-value">{{ current[1] }}</span><span class="chevron" aria-hidden="true"></span>
       </button>
       <k-menu-list :id="id" class="select-options" role="listbox" :aria-label="label+'选项'" :hidden="true" component="div" :outline="false" :inset="false" :dividers="false" data-konsta="menu-list">
         <k-menu-list-item v-for="[value,text] in choices" :key="value" component="li" :title="text" link-component="button" :link-props="{class:'select-option',type:'button',role:'option','aria-selected':String(isSelected(value)),'data-action':'select-option','data-value':value}" content-class="select-option-content" inner-class="select-option-inner" data-konsta="menu-item">

@@ -248,7 +248,7 @@ p { margin: 0 0 12px; }
 .staple-row.is-out .staple-status button[aria-pressed="true"] { background: #b0503a; }
 .staple-badge { flex-shrink: 0; font-size: 12px; color: var(--muted); }
 .chips > .staple-chip { opacity: .75; }
-.staple-guess { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 8px; background: #fffaf0; color: #8a6412; font-size: 11px; font-style: normal; font-weight: 500; vertical-align: 2px; }
+.staple-guess { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 8px; background: #fffaf0; color: #8a6412; font-size: 12px; font-style: normal; font-weight: 500; vertical-align: 2px; }
 .staple-estimate { font-size: 13px; line-height: 1.7; color: #6e5212; background: #f7eccf; border-radius: 14px; padding: 10px 14px; margin: 8px 0 0; }
 .staple-status-large { width: 100%; margin: 4px 0 8px; padding: 4px; border-radius: 18px; background: var(--surface-2); }
 .staple-status-large button { flex: 1; min-height: 48px; border-radius: 14px; font-size: 15px; }
@@ -461,7 +461,7 @@ dialog#sheet.is-dragging { transition: none; }
 .calendar-day.marked[aria-pressed="true"] i { background: currentColor; }
 .calendar-record-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 0 4px; }
 .calendar-record-heading h3 { margin: 0; font-size: 14px; font-weight: 500; }
-.calendar-record-heading small { font-size: 11px; color: var(--muted); }
+.calendar-record-heading small { font-size: 12px; color: var(--muted); }
 .calendar-record-heading button { min-height: 44px; padding: 8px 12px; border: 0; border-radius: 16px; background: var(--surface-1); color: var(--primary); font-size: 12px; }
 .calendar-empty { margin: 0; padding: 18px 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
 .calendar-records .record-card:last-child { border-bottom: 0; }
@@ -551,7 +551,7 @@ dialog#sheet.is-dragging { transition: none; }
 @media (max-width: 370px) {
   .navbar-content { padding: 0 16px !important; gap: 8px; }
   .household > span:last-child { font-size: 17px; }
-  .household small { font-size: 11px; }
+  .household small { font-size: 12px; }
   .brand-mark { width: 32px; height: 36px; font-size: 25px; }
   .role-control { width: 140px; }
   #screen { --gutter: 16px; padding: 18px var(--gutter); }
@@ -561,7 +561,7 @@ dialog#sheet.is-dragging { transition: none; }
   .compartment { padding-left: 8px; padding-right: 8px; }
   .food-tile { gap: 6px !important; }
   .food-emoji { width: 28px; font-size: 23px; }
-  .space-caption { font-size: 11px; gap: 6px; }
+  .space-caption { font-size: 12px; gap: 6px; }
   .menu-row > .quantity-stepper { margin-left: 40px; }
   .menu-row > div:not(.quantity-stepper) { min-width: calc(100% - 44px); }
 }

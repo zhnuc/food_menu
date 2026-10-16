@@ -204,3 +204,35 @@ dialog::backdrop { background: rgba(59, 42, 32, .32); }
 .food-emoji { box-shadow: 0 2px 6px -3px rgba(91, 52, 24, .4); }
 .recipe-art, .recipe-art.red, .recipe-art.orange { background: radial-gradient(circle, #fff 60%, #f3e6d0 62%, #f7eedf 100%); }
 .recipe-art img.dish-illustration { padding: 6px; }
+
+/* ---------- Alignment pass ---------- */
+/* A drawn chevron, centred in its box (the ⌄ glyph sits low in every font). */
+.chevron { position: relative; display: block; width: 22px; height: 22px; flex-shrink: 0; color: var(--tomato); }
+.chevron::after { content: ''; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; border-radius: 1px; transform: translate(-50%, -68%) rotate(45deg); transition: transform .15s ease; }
+.select-trigger[aria-expanded="true"] .chevron::after, .ingredient-name-control > button[aria-expanded="true"] .chevron::after { transform: translate(-50%, -32%) rotate(-135deg); }
+.select-trigger > .chevron, .ingredient-name-control > button { color: var(--tomato); }
+.ingredient-name-control > button { display: grid; place-items: center; font-size: 0; }
+/* Tabs scroll sideways, so the pressed tab's edge needs room inside the scroller. */
+.space-tabs { margin: 20px -2px 12px; padding: 2px 2px 5px; }
+.space-tabs button.active { box-shadow: 0 2px 0 #9c3a25; }
+
+/* One rhythm: 20px page gutter, cards padded 16px, rows centred on their text. */
+/* The title and the control beside it share one line, not the middle of title + subline. */
+.page-heading { align-items: flex-start; }
+.page-heading > .circle-button { margin-top: -6px; }
+.page-heading > .meal-state { margin-top: 0; }
+.list-heading { margin-left: 0; margin-right: 0; }
+.recipe-card, .prepare-row { padding: 16px !important; }
+.idea-banner, .generation-notice, .shopping-card { padding: 16px; }
+.lock-note { padding: 14px 16px; }
+.menu-row { padding: 14px 0; }
+/* Recipe tools: equal-width buttons that never wrap onto a second row. */
+.recipe-tools { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; align-items: stretch; }
+.recipe-tools button { width: 100% !important; justify-content: center; padding: 0 8px !important; gap: 6px; white-space: nowrap; }
+/* A field next to a button: the field's own margins must not push the button down. */
+.share-line { align-items: end; }
+.share-line .field { margin: 0; }
+.share-line .button-secondary { min-height: 52px !important; height: 52px; }
+.field-row > .field, .field-row > .select-control { margin-top: 18px; margin-bottom: 18px; }
+.share-line input { height: 52px; min-height: 52px; padding-top: 0; padding-bottom: 0; margin-top: 8px; }
+.share-line .button-secondary { height: 52px; }

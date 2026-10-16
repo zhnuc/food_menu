@@ -113,7 +113,7 @@ test('inline calendar filters local dates, browses months and keeps settings sep
 test('current menu sharing includes only selected dishes for both roles',async()=>{
   const initial=C.seed();initial.role='foodie';initial.page='meal';initial.meal.selections=[{recipeId:'demo-pepper',servings:1}];
   const ui=setup(initial),texts=[];
-  ui.w.HTMLCanvasElement.prototype.getContext=()=>({fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},fillText(text){texts.push(text);}});
+  ui.w.HTMLCanvasElement.prototype.getContext=()=>({fillRect(){},strokeRect(){},measureText(text){return {width:String(text).length*30};},beginPath(){},moveTo(){},lineTo(){},stroke(){},fillText(text){texts.push(text);}});
   ui.w.HTMLCanvasElement.prototype.toDataURL=()=> 'data:image/png;base64,test';
   assert.match(ui.w.document.querySelector('#navigation [data-page="recipes"] img').src,/order.png/);
   ui.click('share-menu');await new Promise(resolve=>setImmediate(resolve));
@@ -247,7 +247,7 @@ test('local storage failure rolls back stock changes and displays an error',()=>
 test('meal share card includes the recorded photo and dish names',async()=>{
   const initial=C.seed();initial.page='mine';initial.records=[{id:'record-photo',at:new Date().toISOString(),dishes:[{name:'青椒炒肉'}],unrecorded:[],photo:'data:image/jpeg;base64,demo'}];
   const ui=setup(initial),draws=[],texts=[];
-  const context={fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},fillText(text){texts.push(text);},drawImage(...args){draws.push(args);}};
+  const context={fillRect(){},strokeRect(){},measureText(text){return {width:String(text).length*30};},beginPath(){},moveTo(){},lineTo(){},stroke(){},fillText(text){texts.push(text);},drawImage(...args){draws.push(args);}};
   ui.w.HTMLCanvasElement.prototype.getContext=()=>context;
   ui.w.HTMLCanvasElement.prototype.toDataURL=()=> 'data:image/png;base64,test';
   ui.w.Image=class {naturalWidth=900;naturalHeight=600;decode(){return Promise.resolve();}};

@@ -9,7 +9,7 @@ defineProps({vm:{type:Object,required:true}});
   <p class="sheet-note">{{ vm.note }}</p>
   <div v-if="vm.line" class="share-line">
     <label class="field">想说的一句话（可选）<input id="share-line" maxlength="30" :value="vm.line.value" :placeholder="vm.line.placeholder" enterkeyhint="done"></label>
-    <UiButton variant="secondary" class="button-secondary" data-action="share-line" :disabled="vm.busy">更新图片</UiButton>
+    <UiButton variant="secondary" class="button-secondary" data-action="share-line" :disabled="vm.busy">{{ vm.busy?'正在更新…':'更新图片' }}</UiButton>
   </div>
   <PrivateImage class="share-preview" :url="vm.image" alt="可保存的菜单分享卡" />
   <UiButton variant="primary" class="button-primary" data-action="download-share" :disabled="vm.busy">保存图片</UiButton>

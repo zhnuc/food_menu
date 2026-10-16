@@ -326,7 +326,7 @@ test('trial dishes stay out of the recipe book until kept',()=>{
   assert.match(ui.w.document.querySelector('.list-heading').textContent,new RegExp((s.recipes.length-1)+' 道收藏'));
   ui.click('nav','page','mine');assert.ok(ui.w.document.querySelector('#screen').textContent.includes(String(s.recipes.length-1)));ui.dom.window.close();
 });
-const stubCanvas=w=>{w.HTMLCanvasElement.prototype.getContext=()=>new Proxy({},{get:(t,k)=>k in t?t[k]:()=>{},set:(t,k,v)=>{t[k]=v;return true;}});w.HTMLCanvasElement.prototype.toDataURL=()=> 'data:image/png;base64,AAAA';};
+const stubCanvas=w=>{w.HTMLCanvasElement.prototype.getContext=()=>new Proxy({},{get:(t,k)=>k in t?t[k]:k==='measureText'?(text=>({width:String(text).length*30})):()=>{},set:(t,k,v)=>{t[k]=v;return true;}});w.HTMLCanvasElement.prototype.toDataURL=()=> 'data:image/png;base64,AAAA';};
 test('family menu share and a one-line note on the meal card',async()=>{
   const s=C.seed();C.toggleDish(s,'demo-pepper');const ui=setup(s);stubCanvas(ui.w);
   ui.click('nav','page','recipes');ui.click('share-book');await tick();
