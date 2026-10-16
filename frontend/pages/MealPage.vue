@@ -21,7 +21,7 @@ const steps=['选菜','备菜','烹饪','完成'];
 
   <template v-if="vm.empty">
     <div class="empty-state">
-      <UiIcon name="meal" /><h2>今晚的菜单，还空着</h2><p>去菜谱点几道喜欢的，再一起准备。</p>
+      <img class="empty-art" :src="'/assets/empty/v1/256/meal.png'" width="112" height="112" alt="" decoding="async"><h2>今晚的菜单，还空着</h2><p>去菜谱点几道喜欢的，再一起准备。</p>
       <UiButton variant="primary" class="button-primary" data-action="nav" data-page="recipes">去选菜</UiButton>
     </div>
     <button class="idea-banner" data-action="ideas">

@@ -1,5 +1,5 @@
 {
-  "version": "fef3a7ade3edddf7",
+  "version": "ba8361a4ef19e514",
   "files": [
     "/accounts-client.js",
     "/assets/dishes/v1/128/default-dish.png",
@@ -19,6 +19,14 @@
     "/assets/dishes/v1/native/tomato-egg.png",
     "/assets/dishes/v1/preview.png",
     "/assets/dishes/v1/source.png",
+    "/assets/empty/v1/128/calendar.png",
+    "/assets/empty/v1/128/kitchen.png",
+    "/assets/empty/v1/128/meal.png",
+    "/assets/empty/v1/128/recipes.png",
+    "/assets/empty/v1/256/calendar.png",
+    "/assets/empty/v1/256/kitchen.png",
+    "/assets/empty/v1/256/meal.png",
+    "/assets/empty/v1/256/recipes.png",
     "/assets/ingredients/v1/128/beef-roll.png",
     "/assets/ingredients/v1/128/beef.png",
     "/assets/ingredients/v1/128/broccoli.png",

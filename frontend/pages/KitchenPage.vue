@@ -135,7 +135,7 @@ watch(()=>props.vm.activeIndex,index=>{
     </div>
   </template>
   <div v-else class="empty-state">
-    <UiIcon name="kitchen" /><h2>还没有储物空间</h2><p>添一个冰箱或橱柜，把食材安顿好。</p>
+    <img class="empty-art" :src="'/assets/empty/v1/256/kitchen.png'" width="112" height="112" alt="" decoding="async"><h2>还没有储物空间</h2><p>添一个冰箱或橱柜，把食材安顿好。</p>
     <UiButton variant="secondary" class="button-secondary" data-action="add-space">添加储物空间</UiButton>
   </div>
 

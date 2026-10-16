@@ -39,7 +39,7 @@ defineProps({vm:{type:Object,required:true}});
     <RecipeCard v-for="card in vm.cards" :key="card.id" :card="card" :locked="vm.locked" list />
     <div v-if="!vm.cards.length" class="empty-state">
       <template v-if="vm.search"><h2>还没找到这道菜</h2><p>试试另一个名字，或者自己记一道。</p></template>
-      <template v-else><UiIcon name="book" /><h2>菜谱还空着</h2><p>贴一个分享链接，或者写下你的拿手菜。</p><UiButton variant="secondary" class="button-secondary" data-action="add-recipe">添加第一道菜</UiButton></template>
+      <template v-else><img class="empty-art" :src="'/assets/empty/v1/256/recipes.png'" width="112" height="112" alt="" decoding="async"><h2>菜谱还空着</h2><p>贴一个分享链接，或者写下你的拿手菜。</p><UiButton variant="secondary" class="button-secondary" data-action="add-recipe">添加第一道菜</UiButton></template>
     </div>
   </div>
 

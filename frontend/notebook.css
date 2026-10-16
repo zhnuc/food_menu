@@ -192,3 +192,15 @@ dialog::backdrop { background: rgba(59, 42, 32, .32); }
 .food-emoji .ingredient-image { width: 28px; height: 28px; }
 .food-tile .food-emoji { width: 34px; height: 34px; }
 .food-tile .food-emoji .ingredient-image { width: 25px; height: 25px; }
+
+/* Illustrations from design/illustrations (generated in one notebook style). */
+.empty-art { display: block; width: 112px; height: 112px; margin: -6px auto 10px; object-fit: contain; }
+.calendar-empty { text-align: center; padding: 8px 0 4px; }
+.calendar-empty .empty-art { width: 84px; height: 84px; margin-bottom: 4px; }
+.calendar-empty p { margin: 0; }
+/* The line icon stays out of empty states now that they carry a picture. */
+.empty-state > .icon { display: none; }
+/* Drawings already have their own outline, so the stickers need no ring. */
+.food-emoji { box-shadow: 0 2px 6px -3px rgba(91, 52, 24, .4); }
+.recipe-art, .recipe-art.red, .recipe-art.orange { background: radial-gradient(circle, #fff 60%, #f3e6d0 62%, #f7eedf 100%); }
+.recipe-art img.dish-illustration { padding: 6px; }

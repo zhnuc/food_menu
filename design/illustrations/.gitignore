@@ -1,0 +1,6 @@
+# Large intermediates: re-create with generate.py. Keep the finished out/ images.
+raw/
+codex-test/
+codex-test2/
+*.log
+__pycache__/

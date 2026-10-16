@@ -65,7 +65,7 @@ const weekdays=['一','二','三','四','五','六','日'];
         <PrivateImage v-if="record.photo" :url="record.photo" alt="本餐照片" />
         <UiIcon v-else name="arrow" />
       </button>
-      <p v-if="!vm.calendar.records.length" class="calendar-empty">{{ vm.calendar.emptyText }}</p>
+      <div v-if="!vm.calendar.records.length" class="calendar-empty"><img class="empty-art" :src="'/assets/empty/v1/256/calendar.png'" width="112" height="112" alt="" decoding="async"><p>{{ vm.calendar.emptyText }}</p></div>
     </div>
   </section>
 
