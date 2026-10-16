@@ -1,5 +1,5 @@
 /* Static shell only. API, accounts and household photos never enter this cache. */
-const CACHE='together-shell-294c7316e0547d8c';
+const CACHE='together-shell-b60d0edaa4c6c024';
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const manifest=await (await fetch('/offline-assets.json',{cache:'no-store'})).json();
   const cache=await caches.open(CACHE);

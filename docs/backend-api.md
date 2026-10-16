@@ -4,7 +4,7 @@
 
 ## 读取与认证
 
-沿用 `/api/account/register`、`login`、`logout`、`profile`，以及 `/api/household/join`。使用 HttpOnly 会话 Cookie；写入要求同源 JSON。服务端根据会话查用户及所属家庭，不接受客户端指定家庭作为权限依据。
+沿用 `/api/account/register`、`login`、`logout`、`profile`，以及 `/api/household/join`。`/api/household/invite` 为当前家庭换新邀请码（旧码失效，已有成员不受影响）。`/api/household/share` 保存一份只读菜单（`kind` 为 menu/book，只接受菜名、至多 8 个食材名、日期和一句话），返回 `/s/{token}`；该页面无需登录，30 天后失效，每账号 15 分钟内限 15 次。使用 HttpOnly 会话 Cookie；写入要求同源 JSON。服务端根据会话查用户及所属家庭，不接受客户端指定家庭作为权限依据。
 
 `GET /api/account/session` 返回账号、成员、家庭、revision、schemaVersion 和兼容页面的 `snapshot: {state, recipeData}`。查询参数 revision 和 household 都匹配时可省略快照；参数只是读取优化，不是访问凭据。
 
@@ -49,6 +49,7 @@ role 是成员可切换的界面分工，不是管理员权限。美食家可点
 | meal.undo | operationId | 准备阶段撤销；后续已使用的补录量不能撤销 |
 | meal.begin | 空对象 | 进入烹饪中 |
 | meal.finish | 空对象 | 扣减预留，保存记录；同餐不会重复扣减 |
+| meal.unlock | 空对象 | 仅备菜阶段：释放本餐预留，保留已补录库存和已选菜，回到选菜 |
 | meal.cancel | 空对象 | 释放预留，保留已补录库存 |
 | meal.new | 空对象 | 完成或取消后创建新餐次 |
 | stock.add | name, quantity, unit, space, zone；可选 iconId | 增加库存，位置空时留待安置 |

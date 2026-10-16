@@ -182,6 +182,12 @@
     const record={id:uid(),mealId:state.meal.id,at:new Date().toISOString(),dishes:clone(state.meal.dishes),unrecorded:missing,photo:null};
     state.records.unshift(record);return record;
   }
+  // Re-edit a locked menu: release this meal's reservations, keep recorded food and the chosen dishes.
+  function unlock(state) {
+    requireChef(state);if(state.meal.status!=='locked') throw Error('只有备菜阶段可以改菜单');
+    state.operations.filter(op => op.mealId===state.meal.id && op.status==='active').forEach(op => {op.status='released';});
+    state.meal.status='draft';state.meal.dishes=[];state.meal.needs=[];
+  }
   function cancel(state) {
     requireChef(state);
     if(!['draft','locked','cooking'].includes(state.meal.status)) throw Error('这餐已经结束');
@@ -277,6 +283,6 @@
     for(let i=pool.length-1;i>0;i--) {const j=Math.floor(random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
     return [...locked,...pool.slice(0,target-locked.length)];
   }
-  const api={uid,seed,clone,foodName,amount,available,reserved,remaining,allocations,ready,matching,isStatus,stapleName,water,staple,stapleStatus,stapleInfo,estimate,setStapleStatus,totalAvailable,toggleDish,setServings,needsFor,draftDishes,lock,prepare,declare,undo,begin,finish,cancel,newMeal,addStock,reduceStock,sample,layoutZones,setLayout,moveStock,updateSpace,deleteSpace};
+  const api={uid,seed,clone,foodName,amount,available,reserved,remaining,allocations,ready,matching,isStatus,stapleName,water,staple,stapleStatus,stapleInfo,estimate,setStapleStatus,totalAvailable,toggleDish,setServings,needsFor,draftDishes,lock,unlock,prepare,declare,undo,begin,finish,cancel,newMeal,addStock,reduceStock,sample,layoutZones,setLayout,moveStock,updateSpace,deleteSpace};
   if(typeof module!=='undefined') module.exports=api;else globalThis.KitchenCore=api;
 })();

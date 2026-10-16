@@ -40,6 +40,9 @@ class Accounts:
                     token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires REAL NOT NULL);
                 CREATE TABLE IF NOT EXISTS attempts (
                     key TEXT PRIMARY KEY, count INTEGER NOT NULL, since REAL NOT NULL);
+                CREATE TABLE IF NOT EXISTS shares (
+                    token TEXT PRIMARY KEY, household_id TEXT NOT NULL REFERENCES households(id),
+                    data TEXT NOT NULL, created_at REAL NOT NULL, expires REAL NOT NULL);
             ''')
             kitchen_storage.initialize(db)
             file_storage.initialize(db)
@@ -254,6 +257,61 @@ class Accounts:
                 raise AccountError('邀请码不存在，请向家人确认')
             db.execute('UPDATE users SET household=? WHERE id=?', (household['id'], user['id']))
         return self.current(token)
+
+    def reset_invite(self, token, payload):
+        """A new invite code; the old one stops working. Members already in stay."""
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            user = self.user(db, token)
+            db.execute('UPDATE households SET invite=? WHERE id=?', (secrets.token_hex(6).upper(), user['household']))
+        return self.current(token)
+
+    SHARE_DAYS = 30
+
+    @staticmethod
+    def share_content(payload):
+        """Only dish names, main ingredients, a date and a line: never stock or members."""
+        def text(value, limit, label, required=False):
+            if value is None and not required:
+                return ''
+            if not isinstance(value, str) or (required and not value.strip()) or len(value) > limit:
+                raise AccountError(label + '不正确')
+            return value.strip()
+        kind = payload.get('kind')
+        if kind not in ('menu', 'book'):
+            raise AccountError('分享类型不正确')
+        dishes = payload.get('dishes')
+        if not isinstance(dishes, list) or not 1 <= len(dishes) <= 80:
+            raise AccountError('请先选好要分享的菜')
+        rows = []
+        for dish in dishes:
+            if not isinstance(dish, dict):
+                raise AccountError('菜品格式不正确')
+            names = dish.get('ingredients', [])
+            if not isinstance(names, list) or len(names) > 8:
+                raise AccountError('食材格式不正确')
+            rows.append({'name': text(dish.get('name'), 60, '菜名', True),
+                         'ingredients': [text(name, 30, '食材名字', True) for name in names]})
+        return {'kind': kind, 'title': text(payload.get('title'), 40, '标题') or ('我们家的菜单' if kind == 'book' else '今天这一餐'),
+                'line': text(payload.get('line'), 30, '一句话'), 'date': text(payload.get('date'), 20, '日期'), 'dishes': rows}
+
+    def share(self, token, payload):
+        content = self.share_content(payload)
+        now = time.time()
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            user = self.user(db, token)
+            db.execute('DELETE FROM shares WHERE expires<?', (now,))
+            identity = secrets.token_urlsafe(12)
+            db.execute('INSERT INTO shares VALUES (?,?,?,?,?)', (identity, user['household'], json.dumps(content, ensure_ascii=False), now, now + self.SHARE_DAYS * 86400))
+        return {'token': identity, 'path': '/s/' + identity, 'expires': now + self.SHARE_DAYS * 86400}
+
+    def shared(self, identity):
+        with self.connect() as db:
+            row = db.execute('SELECT data,expires FROM shares WHERE token=?', (identity,)).fetchone()
+        if not row or row['expires'] < time.time():
+            return None
+        return json.loads(row['data'])
 
     def save(self, token, payload):
         with self.connect() as db:

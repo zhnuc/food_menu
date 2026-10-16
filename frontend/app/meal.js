@@ -69,6 +69,8 @@ export const actions={
   begin() {return mutate('meal.begin',{},()=>C.begin(state));},
   finish() {return mutate('meal.finish',{},()=>C.finish(state));},
   'new-meal'() {return mutate('meal.new',{},()=>C.newMeal(state));},
+  'unlock-meal'() {noteSheet('回到选菜，改一下菜单？','已为这一餐预留的家里食材会先释放，补录进来的食材仍留在厨房。改好菜单重新确认后，再按新的需求左右滑准备。',[{tone:'primary',label:'回到选菜',action:'confirm-unlock'}]);},
+  'confirm-unlock'() {return after(mutate('meal.unlock',{},()=>C.unlock(state)),closeSheet);},
   'cancel-meal'() {noteSheet('这餐先不做了？','留给这餐的食材会恢复可用，已经补录的食材仍留在厨房。',[{tone:'warm',label:'确认取消这一餐',action:'confirm-cancel'}]);},
   'confirm-cancel'() {return after(mutate('meal.cancel',{},()=>C.cancel(state)),closeSheet);},
   'copy-shopping'() {const text=shoppingText();void navigator.clipboard.writeText(text).then(()=>toast('要买的清单已复制，可以发给对方')).catch(()=>toast(text,null,8000));},

@@ -82,6 +82,8 @@ class AccountRoutes:
             elif path == '/api/household/join':
                 store.throttle('join:'+store.current(token)['user']['id'])
                 self.account_respond(store.join(token, payload))
+            elif path == '/api/household/invite':
+                self.account_respond(store.reset_invite(token, payload))
             elif path == '/api/household/save':
                 self.account_respond(store.save(token, payload))
             elif path == '/api/household/commands':

@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, StreamingResponse, FileResponse
+from fastapi.responses import JSONResponse, StreamingResponse, FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from accounts import Accounts, AccountError
@@ -15,6 +15,7 @@ from pipeline import parse
 from recipes import shopping
 import ai
 from job_service import Jobs
+import share_page
 
 ROOT = Path(__file__).resolve().parent
 COOKIE = 'together_session'
@@ -182,9 +183,21 @@ def create_app(database=None):
         if action=='join':
             user=await current(request)
             await run_in_threadpool(store.throttle,'join:'+user['user']['id'])
-        method={'join':store.join,'commands':store.command,'save':store.save}.get(action)
+        if action=='share':
+            user=await current(request)
+            await run_in_threadpool(store.throttle,'share:'+user['user']['id'])
+        method={'join':store.join,'commands':store.command,'save':store.save,'invite':store.reset_invite,'share':store.share}.get(action)
         if not method: raise AccountError('接口不存在',404)
         return await run_in_threadpool(method,token,body)
+
+    # A shared menu, readable without signing in; the link itself is the permission.
+    @app.get('/s/{identity}')
+    async def shared_menu(identity:str,request:Request):
+        content=None
+        if re.fullmatch(r'[A-Za-z0-9_-]{8,40}',identity):
+            content=await run_in_threadpool(request.app.state.accounts.shared,identity)
+        return HTMLResponse(share_page.render(content),status_code=200 if content else 404,
+            headers={'Cache-Control':'no-store','X-Robots-Tag':'noindex','Referrer-Policy':'no-referrer'})
 
     @app.post('/api/shopping')
     async def shopping_list(request:Request):

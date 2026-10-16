@@ -18,6 +18,7 @@ defineProps({vm:{type:Object,required:true}});
   <p class="section-label">家庭邀请码</p>
   <div class="invite-code">{{ vm.invite }}</div>
   <UiButton variant="secondary" class="button-secondary" data-action="copy-invite">复制邀请码</UiButton>
-  <p class="hint">把邀请码发给家人，让对方注册自己的账号后加入。</p>
+  <p class="hint">把邀请码发给家人，让对方注册自己的账号后加入。邀请码一直有效，不想再让别人加入时可以换一个。</p>
+  <button class="text-link" data-action="reset-invite">换一个邀请码</button>
   <UiButton variant="secondary" class="button-secondary" data-action="join-family">加入另一个家庭</UiButton>
 </template>

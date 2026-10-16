@@ -119,6 +119,7 @@ const steps=['选菜','备菜','烹饪','完成'];
       <p class="hint">没准备完也可以开始做饭；未处理的食材不会自动增减库存。</p>
       <template v-if="vm.chef">
         <UiButton variant="primary" class="button-primary" data-action="begin"><UiIcon name="meal" />开始烹饪</UiButton>
+        <button class="edit-menu-button" data-action="unlock-meal">改一下菜单</button>
         <button class="cancel-meal-button" data-action="cancel-meal">这餐先不做了</button>
       </template>
     </template>

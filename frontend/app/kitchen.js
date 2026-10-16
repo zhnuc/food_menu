@@ -5,6 +5,11 @@ import { fmt, displayUnit, iconOf, location, locationChoices, unitField, shownSt
 
 let search='';
 export function forgetKitchenView() {search='';}
+// The locked meal's unfinished need for this counted food, if any.
+function mealNeed(stock) {
+  if(state.meal.status!=='locked' || C.isStatus(stock) || C.available(state,stock)<=0)return null;
+  return state.meal.needs.find(need=>need.required!==null && !C.ready(state,need) && C.matching(state,need).some(row=>row.id===stock.id) && C.remaining(state,need)>0) || null;
+}
 
 export function stockRow(stock) {
   return {id:stock.id,name:stock.name,icon:IngredientIcons.url(stock.name,'other',stock.iconId),amount:stockAmount(stock),status:C.isStatus(stock)?shownStatus(stock):'',location:location(stock),zero:!inKitchen(stock)};
@@ -82,7 +87,12 @@ export const actions={
     const input=d.stockId?{stockId:d.stockId,status:d.status}:{name:d.name,...(d.icon?{iconId:d.icon}:{}),status:d.status};
     return mutate('stock.status',input,()=>C.setStapleStatus(state,input));
   },
-  'stock-reduce'(d) {const stock=state.stocks.find(row=>row.id===d.id);sheetView('记下日常用掉的','reduce',{vm:{id:stock.id,name:stock.name,available:fmt(C.available(state,stock)),unit:stock.unit}},openScene('reduce'));},
+  'stock-reduce'(d) {
+    const stock=state.stocks.find(row=>row.id===d.id),need=mealNeed(stock),left=need?C.remaining(state,need):0;
+    // Food this meal still needs can be taken for the meal instead, so it is not taken twice.
+    const meal=need?{needId:need.id,left:fmt(left),choices:[['daily','日常减少（吃掉、拿走、丢弃）'],['meal',`用于这一餐（还差 ${fmt(left)}${need.unit}）`]]}:null;
+    sheetView(meal?'减少这份食材':'记下日常用掉的','reduce',{vm:{id:stock.id,name:stock.name,available:fmt(C.available(state,stock)),unit:stock.unit,meal}},openScene('reduce'));
+  },
   'move-stock'(d) {const stock=state.stocks.find(row=>row.id===d.id);sheetView('移动'+stock.name,'move',{vm:{id:stock.id,note:'现在放在：'+location(stock),location:{label:'储物位置',name:'location',choices:locationChoices(),selected:stock.space?stock.space+':'+stock.zone:'unplaced'}}},openScene('move'));},
   'add-space'() {openSpaceEditor();},
   layout(d) {openSpaceEditor(d.id?state.spaces.find(row=>row.id===d.id):state.spaces[state.spaceIndex]);},
@@ -99,7 +109,12 @@ export const forms={
     const {tracking,...rest}=values,input={...rest,...place(values.location)};
     return after(mutate('stock.add',input,()=>C.addStock(state,input)),closeSheet);
   },
-  'reduce-stock'(element,values) {return after(mutate('stock.reduce',{stockId:element.dataset.id,quantity:values.quantity},()=>C.reduceStock(state,element.dataset.id,values.quantity)),closeSheet);},
+  'reduce-stock'(element,values) {
+    const id=element.dataset.id,needId=element.dataset.need;
+    // "用于这一餐" is a left swipe from this place: it reuses the meal's allocation record.
+    if(values.purpose==='meal' && needId)return after(mutate('meal.prepare',{needId,direction:'left',quantity:values.quantity,stockIds:[id]},()=>C.prepare(state,needId,'left',values.quantity,undefined,[id])),closeSheet);
+    return after(mutate('stock.reduce',{stockId:id,quantity:values.quantity},()=>C.reduceStock(state,id,values.quantity)),closeSheet);
+  },
   'move-stock'(element,values) {
     const input={stockId:element.dataset.id,...place(values.location)};
     return after(mutate('stock.move',input,()=>C.moveStock(state,input.stockId,input.space,input.zone)),closeSheet);

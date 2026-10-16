@@ -40,6 +40,8 @@ export const actions={
   'confirm-logout'() {void (A.offline && window.NativeBridge?.native()?A.disconnectLocal():A.logout()).then(()=>authSheet()).catch(error=>toast(error.message));},
   'copy-invite'() {void navigator.clipboard.writeText(A.household.invite).then(()=>toast('邀请码已复制')).catch(()=>toast('邀请码：'+A.household.invite));},
   family() {family();},
+  'reset-invite'() {noteSheet('换一个新的邀请码？','旧邀请码会立即失效，已经加入的家人不受影响。',[{tone:'primary',label:'换新邀请码',action:'confirm-reset-invite'}]);},
+  async 'confirm-reset-invite'() {await A.resetInvite();family();toast('邀请码已更新');},
   'join-family'() {if(!A.user){authSheet();return;}sheetView('加入他们的小厨房','join',{},openScene('join'));},
   settings() {settings();},
 };

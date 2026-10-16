@@ -38,6 +38,17 @@ class ApplicationTests(unittest.TestCase):
         self.assertIsNone(self.client.get('/api/account/session').json()['user'])
         self.assertEqual(self.client.post('/api/household/commands',json=command).status_code,401)
 
+    def test_shared_menu_page_is_public_escaped_and_expires(self):
+        self.assertEqual(self.client.post('/api/household/share',json={'kind':'menu','dishes':[{'name':'x'}]}).status_code,401)
+        self.register()
+        link=self.client.post('/api/household/share',json={'kind':'menu','line':'<b>辛苦啦</b>','date':'2026/10/15','dishes':[{'name':'番茄炒蛋','ingredients':['番茄']}]}).json()
+        self.client.post('/api/account/logout',json={})
+        page=self.client.get(link['path'])
+        self.assertEqual(page.status_code,200);self.assertIn('番茄炒蛋',page.text);self.assertIn('&lt;b&gt;辛苦啦',page.text);self.assertNotIn('<b>辛苦啦',page.text)
+        self.assertEqual(self.client.get('/s/not-a-real-token').status_code,404)
+        self.assertEqual(self.client.get('/s/../etc').status_code,404)
+
+
     def test_parse_requires_login_and_stream_remains_compatible(self):
         self.assertEqual(self.client.post('/api/parse',json={'share':'test'}).status_code,401)
         self.register()

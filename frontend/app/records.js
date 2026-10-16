@@ -65,7 +65,7 @@ function presentShare() {
   const context=shareContext,{kind,record}=context;
   const title=kind==='book'?'分享家庭菜单':record?'分享这一餐':'分享本餐菜单';
   const note=kind==='book'?'收藏的菜排成一份菜单，不包含库存和家庭信息。保存后发给伴侣或朋友点菜。':`${record?.photo?'成品照片、':''}菜单与日期，可以写一句想说的话，保存后发给喜欢的人。`;
-  sheetView(title,'share',{vm:{note,image:shareImage,busy:context.busy,line:kind==='book'?null:{value:context.line===defaultLine?'':context.line,placeholder:defaultLine}}},kind==='book'?'share-book':record?'share-'+record.id:'share-menu');
+  sheetView(title,'share',{vm:{note,image:shareImage,busy:context.busy,link:A.user?{url:context.link || '',busy:Boolean(context.linking)}:null,line:kind==='book'?null:{value:context.line===defaultLine?'':context.line,placeholder:defaultLine}}},kind==='book'?'share-book':record?'share-'+record.id:'share-menu');
 }
 async function drawShare() {
   const context=shareContext;context.busy=true;
@@ -73,6 +73,20 @@ async function drawShare() {
     const image=context.kind==='book'?makeBookCard(context.cards):await makeMenuCard(context.dishes,context.record,context.line);
     if(shareContext!==context)return;shareImage=image;context.busy=false;presentShare();
   } catch(error) {context.busy=false;toast('分享卡生成失败，请重试或更换照片。');}
+}
+// A read-only web link for someone without the app; the server keeps only names,
+// main ingredients, the date and the line, for 30 days.
+async function shareLink() {
+  const context=shareContext;if(!context || !A.user)return;
+  if(A.offline)throw Error('生成链接需要联网');
+  const dishes=(context.kind==='book'?context.cards:context.dishes).map(dish=>({name:dish.name,ingredients:(dish.ingredients || []).slice(0,4).map(row=>row.name)}));
+  const date=context.kind==='book'?'':new Date(context.record?.at || Date.now()).toLocaleDateString('zh-CN');
+  context.linking=true;presentShare();
+  try {
+    const result=await A.share({kind:context.kind==='book'?'book':'menu',title:context.kind==='book'?'我们家的菜单':context.record?'这一餐的烟火':'今天这一餐',line:context.kind==='book'||context.line===defaultLine?'':context.line,date,dishes});
+    context.link=new URL(result.path,location.origin).href;
+    try{await navigator.clipboard.writeText(context.link);toast('链接已复制，30 天内有效');}catch(_){toast('链接已生成，长按复制');}
+  } finally {context.linking=false;if(shareContext===context)presentShare();}
 }
 function shareMenu(record) {
   const dishes=record?.dishes || (state.meal.status==='draft'?C.draftDishes(state):state.meal.dishes);if(!dishes.length) throw Error('先选好这一餐的菜');
@@ -92,10 +106,11 @@ export const actions={
   'share-record'(d) {shareMenu(state.records.find(row=>row.id===d.id));},
   'share-menu'() {shareMenu();},
   'share-book'() {shareBook();},
+  'share-link'() {return shareLink();},
   'share-line'() {
     const value=($('share-line')?.value || '').trim().slice(0,30);
     if(!shareContext || shareContext.kind==='book')return;
-    shareContext.line=value || defaultLine;return drawShare();
+    shareContext.line=value || defaultLine;shareContext.link='';return drawShare();
   },
   'download-share'() {const a=document.createElement('a');a.href=shareImage;a.download=shareContext?.kind==='book'?'一起吃饭-家庭菜单.png':'一起吃饭-菜单.png';a.click();},
   export() {const blob=new Blob([JSON.stringify(store.snapshot(savedRecipes().filter(card=>!card.id.startsWith('demo-'))),null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='一起吃饭-食谱备份.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},

@@ -176,6 +176,31 @@ class KitchenTests(unittest.TestCase):
         with self.assertRaises(AccountError):self.command('meal.undo',{'operationId':op['id']})
         self.assertEqual(self.state()['operations'][0]['status'],'active')
 
+    def test_unlock_releases_reservations_keeps_recorded_food_and_dishes(self):
+        need=self.lock();self.prepare(need,'left',200);self.prepare(need,'right',50)
+        self.command('meal.unlock')
+        state=self.state();meal=state['meal']
+        self.assertEqual(meal['status'],'draft');self.assertEqual([r['recipeId'] for r in meal['selections']],['pepper']);self.assertEqual(meal['needs'],[])
+        self.assertTrue(all(op['status']=='released' for op in state['operations']))
+        pork=[s for s in state['stocks'] if s['name']=='猪肉'];self.assertEqual(sum(s['quantity'] for s in pork),550)
+        self.assertEqual(sum(available(state,s) for s in pork),550)
+        with self.assertRaises(AccountError):self.command('meal.unlock')
+        self.command('meal.lock');self.command('meal.begin')
+        with self.assertRaises(AccountError):self.command('meal.unlock')
+
+    def test_invite_reset_and_share_links(self):
+        old=self.current()['household']['invite'];new=self.store.reset_invite(self.token,{})['household']['invite']
+        self.assertNotEqual(old,new)
+        bob=self.store.register({'login':'bobby','password':'password123','nickname':'阿糖','snapshot':bundle()},'test')
+        with self.assertRaises(AccountError):self.store.join(bob,{'code':old})
+        self.store.join(bob,{'code':new})
+        shared=self.store.share(self.token,{'kind':'book','dishes':[{'name':'青椒炒肉','ingredients':['猪肉','青椒']}],'stocks':[{'name':'猪肉'}]})
+        content=self.store.shared(shared['token'])
+        self.assertEqual(content['title'],'我们家的菜单');self.assertNotIn('stocks',content);self.assertEqual(content['dishes'][0]['ingredients'],['猪肉','青椒'])
+        for bad in [{'kind':'stock','dishes':[{'name':'x'}]},{'kind':'menu','dishes':[]},{'kind':'menu','dishes':[{'name':'x'*61}]}]:
+            with self.assertRaises(AccountError):self.store.share(self.token,bad)
+        self.assertIsNone(self.store.shared('missing-token'))
+
     def test_trial_recipe_flag_must_be_boolean(self):
         card=copy.deepcopy(self.current()['snapshot']['recipeData']['recipes'][0]);card['trial']='yes'
         with self.assertRaises(AccountError):self.command('recipe.upsert',{'recipe':card})

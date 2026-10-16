@@ -421,6 +421,14 @@ def apply(bundle, kind, payload, role, meal_id):
         meal['status'] = 'done'
         state['records'].insert(0, record)
         return record
+    elif kind == 'meal.unlock':
+        # Back to choosing dishes: reservations for this meal are released, food
+        # recorded by a right swipe stays in the kitchen, the chosen dishes stay chosen.
+        phase('locked')
+        for op in active(state):
+            if op['mealId'] == meal['id']:
+                op['status'] = 'released'
+        meal['status'], meal['dishes'], meal['needs'] = 'draft', [], []
     elif kind == 'meal.cancel':
         if meal['status'] not in ('draft', 'locked', 'cooking'):
             raise KitchenError('这餐已经结束', 409)

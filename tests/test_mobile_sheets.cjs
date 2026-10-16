@@ -335,3 +335,34 @@ test('family menu share and a one-line note on the meal card',async()=>{
   assert.equal(ui.title(),'分享本餐菜单');const line=ui.w.document.getElementById('share-line');assert.ok(line);
   line.value='今天辛苦啦';ui.click('share-line');await tick();assert.equal(ui.w.document.getElementById('share-line').value,'今天辛苦啦');ui.dom.window.close();
 });
+
+// PRD section 12 follow-ups: re-edit a locked menu, daily use vs this meal,
+// invite reset and a read-only share link.
+test('a locked menu can go back to choosing, releasing reservations but keeping recorded food',()=>{
+  const s=lockedPepper();C.prepare(s,'["猪肉","克"]','left',100,null,['pork2']);
+  const ui=setup(s);ui.click('nav','page','meal');ui.click('unlock-meal');assert.equal(ui.title(),'回到选菜，改一下菜单？');ui.click('confirm-unlock');
+  const state=ui.saved().state;assert.equal(state.meal.status,'draft');assert.deepEqual(state.meal.selections.map(r=>r.recipeId),['demo-pepper']);
+  assert.ok(state.operations.every(op=>op.status==='released'));assert.equal(C.available(state,state.stocks.find(r=>r.id==='pork2')),100);ui.dom.window.close();
+});
+test('reducing food the locked meal still needs offers daily use or this meal',()=>{
+  const ui=setup(lockedPepper());ui.click('nav','page','kitchen');ui.click('stock','id','pork2');ui.click('stock-reduce','id','pork2');
+  assert.equal(ui.title(),'减少这份食材');const f=ui.form();assert.ok(f.elements.namedItem('purpose'));
+  ui.submit({purpose:'meal',quantity:60});
+  let state=ui.saved().state;assert.deepEqual(state.operations.at(-1).allocations,[{stockId:'pork2',quantity:60}]);assert.equal(state.stocks.find(r=>r.id==='pork2').quantity,100);
+  ui.click('stock','id','pork2');ui.click('stock-reduce','id','pork2');ui.submit({purpose:'daily',quantity:10});
+  state=ui.saved().state;assert.equal(state.stocks.find(r=>r.id==='pork2').quantity,90);ui.dom.window.close();
+});
+test('the household can change its invite code',async()=>{
+  const ui=setup(null,null,accountFor('invite-user'));await tick();let calls=0;
+  ui.w.AccountClient.resetInvite=async()=>{calls++;ui.w.AccountClient.household={...ui.w.AccountClient.household,invite:'NEWCODE'};};
+  ui.click('nav','page','mine');ui.click('family');ui.click('reset-invite');ui.click('confirm-reset-invite');await tick();
+  assert.equal(calls,1);assert.match(ui.body(),/NEWCODE/);ui.dom.window.close();
+});
+test('share link sends only names, ingredients, date and line',async()=>{
+  const ui=setup(null,null,accountFor('share-user'));await tick();stubCanvas(ui.w);const sent=[];
+  ui.w.AccountClient.share=async payload=>{sent.push(payload);return {path:'/s/abcdefgh12'};};
+  ui.click('nav','page','recipes');ui.click('share-book');await tick();ui.click('share-link');await tick();await tick();
+  assert.equal(sent[0].kind,'book');assert.deepEqual(Object.keys(sent[0]).sort(),['date','dishes','kind','line','title']);
+  assert.deepEqual(Object.keys(sent[0].dishes[0]).sort(),['ingredients','name']);
+  assert.match(ui.w.document.getElementById('share-url').textContent,/\/s\/abcdefgh12$/);ui.dom.window.close();
+});

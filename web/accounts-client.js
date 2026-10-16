@@ -29,6 +29,10 @@
   };
   client.authenticate=async (type,payload)=>{if(client.user)throw Error('请先退出当前账号');const data=await request('/api/account/'+type,payload);client.offline=false;client.available=true;adopt(data);try{await client.retryPending();}catch(error){hooks.notify(error.message);}};
   client.profile=async payload=>{const data=await request('/api/account/profile',payload);adopt(data,client.revision!==data.revision);};
+  // A new invite code for this household; the old one stops working.
+  client.resetInvite=async()=>{adopt(await request('/api/household/invite',{}),false);};
+  // A read-only link to a menu: only names, main ingredients, a date and a line are sent.
+  client.share=payload=>request('/api/household/share',payload);
   client.join=async code=>{if(client.syncing || client.pending)throw Error('请先确认待同步的操作再加入家庭');adopt(await request('/api/household/join',{code}));};
   client.logout=async()=>{
     if(client.syncing)throw Error('正在保存厨房，请稍后再退出');

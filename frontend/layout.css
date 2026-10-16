@@ -437,6 +437,9 @@ dialog#sheet.is-dragging { transition: none; }
 .brand-mark img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .navigation-image { display: block; width: 36px; height: 36px; object-fit: contain; }
 .cancel-meal-button, .delete-space-button { width: 100%; min-height: 48px; margin-top: 12px; padding: 12px 16px; border: 1px solid #d4b7a8; border-radius: 24px; background: #fbf1ea; color: #875342; font-size: 15px; font-weight: 500; }
+.edit-menu-button { width: 100%; min-height: 48px; margin-top: 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); color: var(--primary); font-size: 15px; font-weight: 500; }
+.share-link { margin-top: 12px; display: grid; gap: 8px; }
+.share-link output { display: block; padding: 10px 12px; border-radius: 12px; background: var(--container); font-size: 13px; word-break: break-all; user-select: all; }
 .cancel-meal-button:hover, .delete-space-button:hover { background: #f5e5db; }
 .share-line { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; margin-bottom: 14px; }
 .share-line .button-secondary { width: auto; padding: 0 16px; }
