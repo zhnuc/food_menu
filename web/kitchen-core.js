@@ -118,7 +118,7 @@
     state.meal.dishes=draftDishes(state);state.meal.needs=needsFor(state.meal.dishes);state.meal.status='locked';
   }
   function findNeed(state,id) {const need=state.meal.needs.find(row => row.id===id);if(!need) throw Error('找不到这项食材');return need;}
-  function prepare(state,id,type,value,unit) {
+  function prepare(state,id,type,value,unit,stockIds) {
     requirePreparing(state);
     const need=findNeed(state,id);
     if(ready(state,need)) throw Error('这项已经准备好了');
@@ -130,11 +130,17 @@
     if(need.required!==null && normalized.unit!==need.unit) throw Error('请使用与需求相同的单位');
     const outstanding=remaining(state,need);
     if(type==='left' && normalized.quantity>outstanding+0.00001) throw Error('使用量不能超过本餐还差的数量');
-    if(type==='left' && normalized.quantity>totalAvailable(state,need)+0.00001) throw Error('家里已记录的可用量不够，可以右滑补录');
+    // Left: an optional ordered list of storage places to draw from, as on the server.
+    let sources=matching(state,need);
+    if(type==='left' && stockIds!=null) {
+      if(!Array.isArray(stockIds) || new Set(stockIds).size!==stockIds.length || stockIds.some(sid => !sources.some(row => row.id===sid))) throw Error('请选择对应的库存位置');
+      sources=stockIds.map(sid => sources.find(row => row.id===sid));
+    }
+    if(type==='left' && normalized.quantity>sources.reduce((sum,stock) => sum+available(state,stock),0)+0.00001) throw Error('家里已记录的可用量不够，可以右滑补录');
     const op={id:uid(),mealId:state.meal.id,needId:id,type,quantity:normalized.quantity,status:'active',allocations:[],stockId:null};
     if(type==='left') {
       let rest=normalized.quantity;
-      for(const stock of matching(state,need)) {const take=Math.min(rest,available(state,stock));if(take>0) op.allocations.push({stockId:stock.id,quantity:take});rest=tidy(rest-take);if(!rest) break;}
+      for(const stock of sources) {const take=Math.min(rest,available(state,stock));if(take>0) op.allocations.push({stockId:stock.id,quantity:take});rest=tidy(rest-take);if(!rest) break;}
     } else {
       let stock=state.stocks.find(row => !isStatus(row) && foodName(row.name)===need.name && row.unit===normalized.unit);
       if(!stock) {stock={id:uid(),name:need.name,...(need.iconId?{iconId:need.iconId}:{}),quantity:0,unit:normalized.unit,space:null,zone:0};state.stocks.push(stock);}

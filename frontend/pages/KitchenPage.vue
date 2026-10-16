@@ -139,6 +139,13 @@ watch(()=>props.vm.activeIndex,index=>{
     <UiButton variant="secondary" class="button-secondary" data-action="add-space">添加储物空间</UiButton>
   </div>
 
+  <!-- Same flow as the meal page: matched recipes first, then an AI idea. -->
+  <button class="idea-banner kitchen-idea" data-action="ideas">
+    <span class="idea-mark"><UiIcon name="meal" /></span>
+    <span><strong>用家里的食材想一餐</strong><small>先看能做的菜，也可以让 AI 出主意</small></span>
+    <UiIcon name="arrow" />
+  </button>
+
   <template v-if="vm.unplaced.length">
     <div class="section-label"><h2>还没安顿的食材</h2><span>{{ vm.unplaced.length }} 项</span></div>
     <div class="stock-search-list">

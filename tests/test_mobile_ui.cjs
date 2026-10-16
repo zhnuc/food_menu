@@ -287,7 +287,7 @@ test('stock picker keeps the selected icon when the name is edited and restored'
 });
 
 test('layout editor changes its spatial fields and preserves stock when reduced',()=>{
-  const ui=setup();assert.equal(ui.w.document.querySelector('.dashboard-summary'),null);assert.equal(ui.w.document.querySelector('#screen .idea-banner'),null);
+  const ui=setup();assert.equal(ui.w.document.querySelector('.dashboard-summary'),null);assert.equal(ui.w.document.querySelectorAll('#screen .idea-banner').length,1);assert.equal(ui.w.document.querySelector('#screen .idea-banner').dataset.action,'ideas');
   assert.ok(ui.w.document.querySelector('.fridge-top [data-action="layout"]'));ui.click('layout');
   const select=ui.w.document.querySelector('[data-layout-select]');assert.equal(ui.w.document.querySelectorAll('.zone-name-cell').length,4);
   select.value='horizontal';select.dispatchEvent(new ui.w.Event('change',{bubbles:true}));

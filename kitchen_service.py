@@ -197,6 +197,9 @@ def recipe(value):
     card['steps'] = [text(step, '制作步骤', 10000) for step in card['steps']]
     if 'coverImage' in card:
         card['coverImage'] = image(card['coverImage'])
+    # A dish tried for one meal without being saved to the recipe book.
+    if 'trial' in card and not isinstance(card['trial'], bool):
+        raise KitchenError('菜谱格式不正确')
     refs = card.get('evidenceIds', [])
     if not isinstance(refs, list) or any(not isinstance(ref, str) for ref in refs):
         raise KitchenError('来源证据编号不正确')

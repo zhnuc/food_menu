@@ -2,7 +2,7 @@
  * the shopping list, cooking and finishing. */
 import { C, state, mutate, after } from './context.js';
 import { toast, sheetView, noteSheet, openScene, closeSheet, sheetOpen } from './sheets.js';
-import { fmt, coverUrl, quantityLabel, unitField, stapleLabels } from './helpers.js';
+import { fmt, coverUrl, quantityLabel, unitField, stapleLabels, location } from './helpers.js';
 import { openRecipe } from './recipes.js';
 
 export function mealModel() {
@@ -48,7 +48,10 @@ function openPrepare(id,type) {
   if(type==='left' && need.required===null){noteSheet('这项用量没有写明','可以标记已备好，系统不会猜数量扣库存。实际用了多少，也可以在厨房里手动记下。',[{tone:'primary',label:'已经备好',action:'declare',id}]);return;}
   const left=C.remaining(state,need),have=C.totalAvailable(state,need),right=type==='right',unit=need.unit ?? '';
   const preset=type==='left'?Math.min(left,have):left;
-  sheetView(right?'补录这一份食材':'用家里已经记录的','prepare',{vm:{id,type,name:need.name,status:left===null?'本餐用量未明确':'本餐还差 '+fmt(left)+unit,hint:right?'家里已有但没录过，或刚买到，都可以在这里录入。多出的部分会留在厨房。':'厨房已记录 '+fmt(have)+unit+'可用。',unknown:Boolean(need.unknown),quantityLabel:right?'本次补录总量':'本餐使用量',preset:preset || '',unitField:right?unitField(need.unit || '克'):null,unitText:unit}},openScene('prepare'));
+  // The same food kept in several places: show each, and let the chef pick one.
+  const places=type==='left'?C.matching(state,need).filter(stock=>C.available(state,stock)>0):[];
+  const place=places.length>1?{label:'从哪里取',name:'stock',selected:'',choices:[['','依次使用（先用'+location(places[0]).split(' · ').pop()+'）'],...places.map(stock=>[stock.id,location(stock)+' · 可用 '+fmt(C.available(state,stock))+unit])]}:null;
+  sheetView(right?'补录这一份食材':'用家里已经记录的','prepare',{vm:{id,type,name:need.name,status:left===null?'本餐用量未明确':'本餐还差 '+fmt(left)+unit,hint:right?'家里已有但没录过，或刚买到，都可以在这里录入。多出的部分会留在厨房。':'厨房已记录 '+fmt(have)+unit+'可用'+(places.length===1?'，在'+location(places[0])+'。':'。'),unknown:Boolean(need.unknown),quantityLabel:right?'本次补录总量':'本餐使用量',preset:preset || '',unitField:right?unitField(need.unit || '克'):null,unitText:unit,place}},openScene('prepare'));
 }
 
 // A swipe opens a sheet on release; the click that follows it is ignored.
@@ -71,7 +74,7 @@ export const actions={
   'copy-shopping'() {const text=shoppingText();void navigator.clipboard.writeText(text).then(()=>toast('要买的清单已复制，可以发给对方')).catch(()=>toast(text,null,8000));},
 };
 export const forms={
-  prepare(element,values) {return after(mutate('meal.prepare',{needId:element.dataset.id,direction:element.dataset.type,quantity:values.quantity,unit:values.unit},()=>C.prepare(state,element.dataset.id,element.dataset.type,values.quantity,values.unit)),closeSheet);},
+  prepare(element,values) {return after(mutate('meal.prepare',{needId:element.dataset.id,direction:element.dataset.type,quantity:values.quantity,unit:values.unit,...(values.stock?{stockIds:[values.stock]}:{})},()=>C.prepare(state,element.dataset.id,element.dataset.type,values.quantity,values.unit,values.stock?[values.stock]:undefined)),closeSheet);},
 };
 
 export function installMeal() {

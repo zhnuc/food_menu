@@ -2,7 +2,7 @@
 import { C, A, $, state, store, render, transact, mutate, after } from './context.js';
 import { toast, sheetView, openScene, closeSheet, sheetOpen } from './sheets.js';
 import { syncSelect } from './controls.js';
-import { fmt, displayUnit, safeCover, safeAsset, safeLink, coverUrl, iconOf, unitField, inKitchen, rememberReal } from './helpers.js';
+import { fmt, displayUnit, safeCover, safeAsset, safeLink, coverUrl, iconOf, unitField, inKitchen, rememberReal, savedRecipes } from './helpers.js';
 import { latestJob, parseBusy, parseMessage, jobNotice } from './generation.js';
 
 let recipeSearch='',randomRows=[],randomLocked=[],randomCount=2;
@@ -15,8 +15,8 @@ function recipeCardModel(card) {
 }
 export function recipesModel() {
   const locked=state.meal.status!=='draft',query=recipeSearch.trim(),count=state.meal.selections.length;
-  const cards=state.recipes.filter(card=>!query || `${card.name} ${card.ingredients.map(row=>row.name).join(' ')}`.includes(query)).map(recipeCardModel);
-  return {vm:{chef:state.role==='chef',locked,search:recipeSearch,count:state.recipes.length,cards,
+  const cards=savedRecipes().filter(card=>!query || `${card.name} ${card.ingredients.map(row=>row.name).join(' ')}`.includes(query)).map(recipeCardModel);
+  return {vm:{chef:state.role==='chef',locked,search:recipeSearch,count:savedRecipes().length,cards,
     history:A.user?{dot:Boolean(latestJob)}:null,notice:latestJob?jobNotice(latestJob):null,
     parsing:parseBusy?parseMessage || '正在整理新菜谱…':'',
     meal:count || locked?{title:count?`已经选了 ${count} 道菜`:'这一餐正在进行',detail:locked?'本餐菜单与准备进度都在这里。':'选好后，去安排这一餐。'}:null}};
@@ -31,7 +31,8 @@ export function openRecipe(card,fromMeal=false) {
     ingredients:card.ingredients.map(row=>(row.name ?? '')+(row.quantity!==null&&!row.pending?' '+fmt(row.quantity)+displayUnit(row.unit):'')),
     steps:card.steps,demo:card.id.startsWith('demo-'),source:safeLink(card.source),
     evidence:evidence.map(row=>({title:row.locator || row.kind,text:row.text,image:safeAsset(row.asset)})),
-    pick:!fromMeal && state.meal.status==='draft'?(picked?'从本餐移除':'我想吃这道'):''
+    pick:!fromMeal && state.meal.status==='draft'?(picked?'从本餐移除':'我想吃这道'):'',
+    trial:Boolean(state.recipes.find(row=>row.id===card.id)?.trial)
   }},'recipe-'+card.id+(fromMeal?'-meal':''));
 }
 
@@ -72,12 +73,12 @@ async function uploadRecipeCover(file,formElement) {
 
 function randomSheet(reroll=false) {
   if(state.meal.status!=='draft') throw Error('本餐菜单已固定');
-  if(!reroll) {randomLocked=[];randomRows=C.sample(state.recipes,randomCount);}
-  sheetView('把选择交给一点运气','random',{vm:{count:String(randomCount),countChoices:[1,2,3,4,5,6].map(count=>[String(count),count+' 道']),short:randomCount>state.recipes.length,rows:randomRows.map(card=>({id:card.id,name:card.name,cover:coverUrl(card),locked:randomLocked.includes(card.id)}))}},'random');
+  if(!reroll) {randomLocked=[];randomRows=C.sample(savedRecipes(),randomCount);}
+  sheetView('把选择交给一点运气','random',{vm:{count:String(randomCount),countChoices:[1,2,3,4,5,6].map(count=>[String(count),count+' 道']),short:randomCount>savedRecipes().length,rows:randomRows.map(card=>({id:card.id,name:card.name,cover:coverUrl(card),locked:randomLocked.includes(card.id)}))}},'random');
 }
 function ideas() {
   const names=new Set(state.stocks.filter(inKitchen).map(stock=>C.foodName(stock.name)));
-  const candidates=state.recipes.map(card=>({card,matched:card.ingredients.filter(row=>names.has(C.foodName(row.name))).length})).filter(row=>row.matched>0).sort((a,b)=>b.matched-a.matched).slice(0,4);
+  const candidates=savedRecipes().map(card=>({card,matched:card.ingredients.filter(row=>names.has(C.foodName(row.name))).length})).filter(row=>row.matched>0).sort((a,b)=>b.matched-a.matched).slice(0,4);
   sheetView('家里的食材，可以想一餐','ideas',{vm:{locked:state.meal.status!=='draft',candidates:candidates.map(({card,matched})=>({matched,card:recipeCardModel(card)}))}},'ideas');
 }
 
@@ -98,13 +99,19 @@ export const actions={
   'recipe-cover-remove'() {recipeDraft.coverImage='';recipeSheet();},
   random() {randomSheet();},
   'random-lock'(d) {randomLocked=randomLocked.includes(d.id)?randomLocked.filter(id=>id!==d.id):[...randomLocked,d.id];randomSheet(true);},
-  reroll() {randomRows=C.sample(state.recipes,randomCount,randomLocked);randomSheet(true);},
+  reroll() {randomRows=C.sample(savedRecipes(),randomCount,randomLocked);randomSheet(true);},
   'random-add'() {
     const ids=randomRows.map(card=>card.id);
     return after(mutate('meal.select',{recipeIds:ids},()=>{for(const card of randomRows)if(!state.meal.selections.some(row=>row.recipeId===card.id))C.toggleDish(state,card.id);}),
       ()=>{transact(()=>{state.page='meal';},false);closeSheet();});
   },
   ideas() {ideas();},
+  // A dish tried for this meal goes into the recipe book.
+  'keep-recipe'(d) {
+    const {trial,...card}=state.recipes.find(row=>row.id===d.id);
+    return after(mutate('recipe.upsert',{recipe:card,evidence:Object.fromEntries(store.resolve(card).map(row=>[row.id,row]))},()=>{state.recipes[state.recipes.findIndex(row=>row.id===card.id)]=card;}),
+      ()=>{rememberReal(card);closeSheet();toast('已收进菜谱本');});
+  },
 };
 
 export const forms={
@@ -124,7 +131,7 @@ export const forms={
     const card=store.normalize({...original,id:original?.id || C.uid(),name:values.name.trim(),servings:1,ingredients,coverImage:recipeDraft?.coverImage || null,steps,evidenceIds:original?.evidenceIds || [],source:original?.source || '',reviewMode:'用户手动记录'});
     if(!card.name || !card.steps.length)throw Error('请填写菜名和制作步骤');
     return after(mutate('recipe.upsert',{recipe:card,evidence:Object.fromEntries(store.resolve(card).map(row=>[row.id,row]))},()=>{const index=state.recipes.findIndex(row=>row.id===card.id);if(index<0)state.recipes.unshift(card);else state.recipes[index]=card;}),
-      ()=>{if(!card.id.startsWith('demo-'))rememberReal(card);closeSheet();});
+      ()=>{if(!card.id.startsWith('demo-') && !card.trial)rememberReal(card);closeSheet();});
   },
 };
 
@@ -134,7 +141,7 @@ export function installRecipes() {
     if(event.target.id==='recipe-cover-file') {await uploadRecipeCover(event.target.files[0],event.target.closest('form'));event.target.value='';return;}
     if(event.target.id==='random-count') {
       const count=Number(event.target.value);
-      try{randomRows=C.sample(state.recipes,count,randomLocked);randomCount=count;randomSheet(true);}
+      try{randomRows=C.sample(savedRecipes(),count,randomLocked);randomCount=count;randomSheet(true);}
       catch(error){event.target.value=randomCount;syncSelect(event.target);toast(error.message);}
     }
   });

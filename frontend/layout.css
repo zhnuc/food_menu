@@ -130,6 +130,7 @@ p { margin: 0 0 12px; }
 .idea-banner strong { display: block; font-size: 15px; font-weight: 500; }
 .idea-banner small { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
 .idea-banner > .icon { width: 20px; }
+.kitchen-idea { margin-top: 18px; }
 
 .recipe-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 20px; }
 .recipe-tools button { width: auto !important; gap: 8px; padding: 0 16px !important; font-size: 14px !important; height: 44px !important; }
@@ -437,6 +438,9 @@ dialog#sheet.is-dragging { transition: none; }
 .navigation-image { display: block; width: 36px; height: 36px; object-fit: contain; }
 .cancel-meal-button, .delete-space-button { width: 100%; min-height: 48px; margin-top: 12px; padding: 12px 16px; border: 1px solid #d4b7a8; border-radius: 24px; background: #fbf1ea; color: #875342; font-size: 15px; font-weight: 500; }
 .cancel-meal-button:hover, .delete-space-button:hover { background: #f5e5db; }
+.share-line { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; margin-bottom: 14px; }
+.share-line .button-secondary { width: auto; padding: 0 16px; }
+.recipe-tools { flex-wrap: wrap; }
 .meal-share-link { display: block; min-height: 44px; margin: 4px 0 16px auto; padding: 8px 12px; border: 0; background: transparent; border-radius: 18px; color: var(--primary); font-size: 13px; }
 .cooking-calendar { margin: 24px 0; }
 .cooking-calendar > .section-label { margin-bottom: 12px; }
@@ -498,6 +502,10 @@ dialog#sheet.is-dragging { transition: none; }
 .generated-steps summary::-webkit-details-marker { display: none; }
 .generated-steps summary::after { content: '展开'; color: var(--muted); font-weight: 400; }
 .generated-steps[open] summary::after { content: '收起'; }
+.generated-recipe-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.generation-chip { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--primary); font: inherit; font-size: 14px; font-weight: 500; }
+.generation-chip.is-meal { background: var(--primary); border-color: var(--primary); color: #fff; }
+.generated-recipe-state { display: inline-flex; align-items: center; min-height: 40px; padding: 0 4px; color: var(--muted); font-size: 13px; }
 .generated-steps ol { counter-reset: step; list-style: none; margin: 6px 0 0; padding: 0; }
 .generated-steps li { counter-increment: step; position: relative; padding-left: 34px; margin-bottom: 10px; font-size: 14px; line-height: 1.8; }
 .generated-steps li::before { content: counter(step); position: absolute; left: 0; top: 2px; width: 24px; height: 24px; border-radius: 50%; background: var(--container); color: var(--primary); font-size: 12px; font-weight: 600; line-height: 24px; text-align: center; }

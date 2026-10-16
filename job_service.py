@@ -89,7 +89,10 @@ class Jobs:
     def view(db,row,after=0):
         return {'id':row['id'],'kind':row['kind'],'status':row['status'],'attempts':row['attempts'],
                 'createdAt':row['created_at'],'updatedAt':row['updated_at'],'result':json.loads(row['result']),
-                'error':row['error'],'events':[{'sequence':event['sequence'],**json.loads(event['event'])}
+                'error':row['error'],
+                # The household's own input, so a failed link can be edited and an idea re-asked.
+                'input':json.loads(row['payload']) if row['kind'] in ('link','text','ingredients') else {},
+                'events':[{'sequence':event['sequence'],**json.loads(event['event'])}
                     for event in db.execute('SELECT * FROM ai_job_events WHERE job_id=? AND sequence>? ORDER BY sequence',(row['id'],after))]}
 
     def owned(self,db,token,identity):

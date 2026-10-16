@@ -23,6 +23,9 @@ export function unitField(selected='克',name='unit',optional=false) {
   return {label:'单位',name,choices:[...(optional?[['','未指定']]:[]),...values.map(value=>[value,value])],selected};
 }
 
+// Recipe-book cards; a dish tried for one meal without saving stays out of the book.
+export const savedRecipes=()=>state.recipes.filter(card=>!card.trial);
+
 export const stapleLabels={full:'家里有',low:'快用完',out:'用完了',missing:'家里没记录'};
 // A full staple estimated low (from past bottles) reads as "可能快用完".
 export const shownStatus=stock=>C.estimate(stock).low?'low':stock.status;

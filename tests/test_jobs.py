@@ -37,6 +37,7 @@ class JobTests(unittest.TestCase):
 
     def test_idempotency_household_access_and_quota(self):
         first=self.create();self.assertEqual(first['id'],self.create()['id'])
+        self.assertEqual(self.jobs.get(self.token,first['id'])['input'],{'prompt':'番茄炒蛋'})
         with self.assertRaises(AccountError):self.create(input={'prompt':'别的菜'})
         with self.assertRaises(AccountError):self.jobs.get(self.bob,first['id'])
         self.create('request-002');self.create('request-003')

@@ -29,6 +29,12 @@ defineProps({vm:{type:Object,required:true}});
         <summary>做法 · {{ card.steps.length }} 步</summary>
         <ol><li v-for="(step,i) in card.steps" :key="i">{{ step }}</li></ol>
       </details>
+      <div class="generated-recipe-actions">
+        <span v-if="card.saved" class="generated-recipe-state">已收藏</span>
+        <button v-else type="button" class="generation-chip" data-action="job-keep" :data-id="vm.id" :data-index="card.index">收藏这道</button>
+        <span v-if="card.picked" class="generated-recipe-state">已在本餐</span>
+        <button v-else-if="card.meal" type="button" class="generation-chip is-meal" data-action="job-meal" :data-id="vm.id" :data-index="card.index">加入本餐</button>
+      </div>
     </article>
   </div>
   <p v-if="vm.emptyHint" class="hint">可以重新添加链接、补充正文，或换一张有做法文字的图片。</p>

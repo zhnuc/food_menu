@@ -29,5 +29,7 @@ defineProps({vm:{type:Object,required:true}});
       <PrivateImage v-if="row.image" :url="row.image" loading="lazy" alt="来源画面" />
     </template>
   </details>
+  <p v-if="vm.trial" class="sheet-note">这道菜是为这一餐试做的，还没收进菜谱本。</p>
+  <UiButton v-if="vm.trial" variant="secondary" class="button-secondary" data-action="keep-recipe" :data-id="vm.id">收进菜谱本</UiButton>
   <UiButton v-if="vm.pick" variant="primary" class="button-primary" data-action="pick" :data-id="vm.id">{{ vm.pick }}</UiButton>
 </template>

@@ -179,7 +179,7 @@ test('ideas sheet: matched recipes are plain cards, and the AI button opens the 
   assert.equal(card.classList.contains('picked'),false);
   assert.ok(card.querySelector('[data-action="recipe"].text-link'));assert.ok(card.querySelector('.pick-button[data-action="pick"]'));
   assert.equal(card.querySelector('.pick-button').getAttribute('aria-disabled'),'false');
-  ui.click('generate-ingredients');assert.equal(ui.title(),'用家里的食材想一道菜');
+  ui.click('generate-ingredients');assert.equal(ui.title(),'用家里的食材想几道菜');
   const textarea=ui.w.document.querySelector('[name="ingredients"]');assert.ok(textarea.value.includes('猪肉'));assert.equal(textarea.required,true);
   assert.equal(ui.w.document.querySelector('[name="prompt"]').required,false);assert.match(ui.body(),/补充要求（可选）/);
   ui.dom.window.close();
@@ -279,4 +279,59 @@ test('add stock: picking a seasoning icon switches to status tracking and saves 
   assert.equal(ui.w.document.querySelector('[data-tracking-select]').value,'status');assert.equal(ui.w.document.querySelector('#stock-quantity-row').hidden,true);
   ui.submit({location:'cupboard:0'});const oil=ui.saved().state.stocks.find(row=>row.name==='食用油');
   assert.deepEqual([oil.tracking,oil.status,oil.iconId,oil.space],['status','full','cooking-oil','cupboard']);ui.dom.window.close();
+});
+
+// v0.4 PRD gaps: storage place on left swipe, per-dish keep / try in this meal,
+// another batch, a failed link keeping its input, and the family menu.
+const lockedPepper=()=>{const s=C.seed();C.toggleDish(s,'demo-pepper');C.lock(s);s.stocks.push({id:'pork2',name:'猪肉',quantity:100,unit:'克',space:'fridge',zone:0});return s;};
+test('prepare left lists every place the food is kept and uses the one chosen',()=>{
+  const ui=setup(lockedPepper());ui.click('nav','page','meal');
+  const need='["猪肉","克"]';ui.click('prepare','id',need);
+  const select=ui.form().elements.namedItem('stock');assert.ok(select,'place select shown');
+  assert.deepEqual([...select.options].map(o=>o.value),['','pork','pork2']);assert.match(ui.body(),/冷藏上层 · 可用 100克/);
+  ui.submit({quantity:80,stock:'pork2'});
+  const op=ui.saved().state.operations.at(-1);assert.deepEqual(op.allocations,[{stockId:'pork2',quantity:80}]);ui.dom.window.close();
+});
+test('core prepare honours an ordered list of places and rejects a foreign one',()=>{
+  const s=lockedPepper(),need='["猪肉","克"]';
+  assert.throws(()=>C.prepare(s,need,'left',50,null,['nope']),/库存位置/);
+  const op=C.prepare(s,need,'left',150,null,['pork2','pork']);assert.deepEqual(op.allocations,[{stockId:'pork2',quantity:100},{stockId:'pork',quantity:50}]);
+});
+test('a dish from an unfinished idea job can be saved or tried in this meal, and another batch avoids it',async()=>{
+  const ui=setup(null,null,accountFor('idea-job'));await tick();const commands=[],created=[];
+  const card={id:'idea-1',name:'番茄炒蛋',servings:1,ingredients:[{name:'番茄',quantity:100,unit:'克'}],steps:['炒熟'],evidenceIds:['ev-idea']};
+  const job={id:'idea-job',kind:'ingredients',status:'running',input:{ingredients:'番茄、鸡蛋',prompt:''},result:{evidence:[{id:'ev-idea',kind:'article',text:'番茄 100克'}]},events:[{type:'recipes',recipes:[card]}]};
+  ui.w.setTimeout=()=>0;ui.w.JobsClient.get=async()=>job;
+  ui.w.JobsClient.create=async(kind,input)=>{created.push([kind,input]);return {id:'idea-job-2',kind,status:'queued',result:{},events:[]};};
+  ui.w.AccountClient.command=async(kind,payload)=>{commands.push({kind,payload});};
+  ui.w.JobsClient.list=async()=>({jobs:[{...job,createdAt:1}]});ui.click('nav','page','recipes');ui.click('jobs');await tick();ui.click('job-detail','id','idea-job');await tick();
+  assert.equal(ui.title(),'正在整理菜谱');assert.ok(ui.find('job-keep','index','0'),'keep while running');
+  ui.click('job-meal','index','0');await tick();await tick();
+  assert.deepEqual(commands.map(c=>c.kind),['recipe.upsert','meal.pick']);assert.equal(commands[0].payload.recipe.trial,true);assert.equal(commands[1].payload.recipeId,'idea-1');
+  job.status='succeeded';ui.click('job-detail','id','idea-job');await tick();
+  ui.click('job-again');await tick();await tick();
+  assert.equal(created[0][0],'ingredients');assert.equal(created[0][1].ingredients,'番茄、鸡蛋');assert.match(created[0][1].prompt,/换一批，不要再推荐：番茄炒蛋/);ui.dom.window.close();
+});
+test('a failed link keeps what was pasted for editing',async()=>{
+  const ui=setup(null,null,accountFor('link-fail'));await tick();
+  ui.w.JobsClient.get=async()=>({id:'bad-link',kind:'link',status:'failed',error:'读取失败',input:{share:'https://xhslink.cn/o/x',article:'原帖'},result:{},events:[]});
+  ui.w.JobsClient.list=async()=>({jobs:[{id:'bad-link',kind:'link',status:'failed',createdAt:1}]});ui.click('nav','page','recipes');ui.click('jobs');await tick();ui.click('job-detail','id','bad-link');await tick();
+  ui.click('job-edit');await tick();
+  assert.equal(ui.title(),'换个方式再试');assert.equal(ui.form().elements.namedItem('share').value,'https://xhslink.cn/o/x');assert.equal(ui.form().elements.namedItem('article').value,'原帖');
+  assert.ok(ui.find('manual'));ui.dom.window.close();
+});
+test('trial dishes stay out of the recipe book until kept',()=>{
+  const s=C.seed();s.recipes[0]={...s.recipes[0],trial:true};const ui=setup(s);ui.click('nav','page','recipes');
+  const name=s.recipes[0].name;assert.ok(![...ui.w.document.querySelectorAll('#recipe-results .recipe-card')].some(c=>c.textContent.includes(name)));
+  assert.match(ui.w.document.querySelector('.list-heading').textContent,new RegExp((s.recipes.length-1)+' 道收藏'));
+  ui.click('nav','page','mine');assert.ok(ui.w.document.querySelector('#screen').textContent.includes(String(s.recipes.length-1)));ui.dom.window.close();
+});
+const stubCanvas=w=>{w.HTMLCanvasElement.prototype.getContext=()=>new Proxy({},{get:(t,k)=>k in t?t[k]:()=>{},set:(t,k,v)=>{t[k]=v;return true;}});w.HTMLCanvasElement.prototype.toDataURL=()=> 'data:image/png;base64,AAAA';};
+test('family menu share and a one-line note on the meal card',async()=>{
+  const s=C.seed();C.toggleDish(s,'demo-pepper');const ui=setup(s);stubCanvas(ui.w);
+  ui.click('nav','page','recipes');ui.click('share-book');await tick();
+  assert.equal(ui.title(),'分享家庭菜单');assert.equal(ui.w.document.getElementById('share-line'),null);assert.match(ui.body(),/不包含库存/);
+  ui.click('close');ui.click('nav','page','meal');ui.click('share-menu');await tick();
+  assert.equal(ui.title(),'分享本餐菜单');const line=ui.w.document.getElementById('share-line');assert.ok(line);
+  line.value='今天辛苦啦';ui.click('share-line');await tick();assert.equal(ui.w.document.getElementById('share-line').value,'今天辛苦啦');ui.dom.window.close();
 });

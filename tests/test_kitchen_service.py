@@ -176,6 +176,12 @@ class KitchenTests(unittest.TestCase):
         with self.assertRaises(AccountError):self.command('meal.undo',{'operationId':op['id']})
         self.assertEqual(self.state()['operations'][0]['status'],'active')
 
+    def test_trial_recipe_flag_must_be_boolean(self):
+        card=copy.deepcopy(self.current()['snapshot']['recipeData']['recipes'][0]);card['trial']='yes'
+        with self.assertRaises(AccountError):self.command('recipe.upsert',{'recipe':card})
+        card['trial']=True;self.command('recipe.upsert',{'recipe':card})
+        self.assertTrue(self.current()['snapshot']['recipeData']['recipes'][0]['trial'])
+
     def test_edit_recipe_after_lock_keeps_fixed_dishes_and_needs(self):
         self.lock();card=copy.deepcopy(self.current()['snapshot']['recipeData']['recipes'][0]);card['ingredients'][0]['quantity']=900
         self.command('recipe.upsert',{'recipe':card})

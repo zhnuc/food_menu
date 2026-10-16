@@ -14,6 +14,7 @@ defineProps({vm:{type:Object,required:true}});
       <SelectField v-if="vm.unitField" :label="vm.unitField.label" :name="vm.unitField.name" :choices="vm.unitField.choices" :selected="vm.unitField.selected" />
       <label v-else class="field">单位<input :value="vm.unitText" disabled></label>
     </div>
+    <SelectField v-if="vm.place" :label="vm.place.label" :name="vm.place.name" :choices="vm.place.choices" :selected="vm.place.selected" />
     <p class="form-error" role="alert"></p>
     <UiButton type="submit" variant="primary" class="button-primary">确认</UiButton>
   </form>
