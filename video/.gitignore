@@ -1,6 +1,6 @@
-node_modules/
+public/*.mp4
 out/
+node_modules/
 *.webm
-music/*.mp4
 public/music/
 music/
