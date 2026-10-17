@@ -1,6 +1,8 @@
 import React from 'react';
 import { Composition } from 'remotion';
 import { Demo, demoLength } from './Demo.jsx';
+import { Duo } from './Duo.jsx';
+import duo from '../public/duo.json';
 import { FPS } from './theme.js';
 import hook from '../public/hook.touch.json';
 import kitchen from '../public/kitchen.touch.json';
@@ -25,6 +27,12 @@ const parts = [
 const music = { file: 'music/cozy-kitchen-morning.mp3', start: 0.59, volume: 0.9 };
 
 export const Root = () => (
+  <>
+  <Composition id="DuoSample" component={Duo} width={1080} height={1920} fps={FPS}
+    durationInFrames={Math.round(duo.duration * FPS)}
+    defaultProps={{ data: duo, notes: ['小满点了 青椒炒肉', '小满点了 番茄炒蛋', '阿禾定好了菜单'],
+      captions: [{ eyebrow: 'TOGETHER · 两个人', title: '她点菜，他就收到了', sub: '美食家点菜，主厨下厨，一个家一起用', from: 0.15, to: duo.duration - 0.2 }] }} />
   <Composition id="Demo" component={Demo} width={1080} height={1920} fps={FPS}
     durationInFrames={demoLength(parts)} defaultProps={{ parts, music }} />
+  </>
 );

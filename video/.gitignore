@@ -4,3 +4,4 @@ node_modules/
 *.webm
 public/music/
 music/
+vendor/
