@@ -10,6 +10,7 @@
 import { chromium } from 'playwright-core';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 
 const scene = process.argv[2] || 'kitchen';
@@ -100,6 +101,12 @@ async function scrollTo(target, sec = 0.5, offset = 250) {
   const from = await page.evaluate(() => scrollY);
   await run(sec, p => page.evaluate(v => scrollTo(0, v), from + (to - from) * easeInOut(p)));
 }
+async function scrollSheet(by, sec = 0.6) {
+  const from = await page.evaluate(() => document.getElementById('sheet').scrollTop);
+  const max = await page.evaluate(() => { const d = document.getElementById('sheet'); return d.scrollHeight - d.clientHeight; });
+  const to = Math.min(max, from + by);
+  await run(sec, p => page.evaluate(v => { document.getElementById('sheet').scrollTop = v; }, from + (to - from) * easeInOut(p)));
+}
 // Drag a prepare row sideways: pointer events, like a finger on the glass.
 async function swipeRow(sel, dx, sec = 0.4) {
   const [cx, cy] = await center(sel), x0 = cx + 70 - dx / 2;
@@ -126,6 +133,48 @@ async function swipe(from, dx, { drag = 0.45, settle = 0.4 } = {}) {
   down = false;
   const at = s.left - dx, target = Math.max(0, Math.min(s.count - 1, Math.round(at / s.pitch))) * s.pitch;
   await run(settle, async p => { await setLeft(at + (target - at) * easeOut(p)); if (p > 0.4) show = false; });
+}
+
+// A fresh demo account on the LOCAL dev server (random login and password, never printed),
+// for scenes that need the household features such as recipe generation.
+async function login(nickname = '小满') {
+  if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(APP)) throw Error('demo accounts are only made on the local dev server');
+  const creds = { login: `demo-${scene}-${randomBytes(3).toString('hex')}`, password: randomBytes(12).toString('hex'), nickname };
+  const r = await page.evaluate(async c => {
+    const s = window.KitchenCore.seed(), snapshot = { state: s, recipeData: { version: 2, recipes: s.recipes, evidence: {} } };
+    const res = await fetch('/api/account/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...c, snapshot }) });
+    return { ok: res.ok, error: res.ok ? '' : (await res.json()).error };
+  }, creds);
+  if (!r.ok) throw Error('demo register: ' + r.error);
+  await page.reload(); await page.waitForSelector('#navigation button'); await page.waitForTimeout(1500);
+}
+// The recipe the "link" turns into. The app's screens and taps are real; only the AI's
+// answer is this prepared card, so every take is identical and needs no model service.
+const DEMO_LINK = '小满给你分享了一道菜：可乐鸡翅，零失败的下饭菜 https://share.example.com/r/cola-wings';
+const DEMO_RECIPE = {
+  id: 'shared-cola-wings', name: '可乐鸡翅', servings: 2, source: 'https://share.example.com/r/cola-wings', evidenceIds: ['ev-demo-cola'],
+  ingredients: [
+    { name: '鸡翅中', quantity: 10, unit: '个' }, { name: '可乐', quantity: 330, unit: '毫升' }, { name: '生姜', quantity: 3, unit: '片' },
+    { name: '生抽', quantity: 2, unit: '勺' }, { name: '老抽', quantity: 1, unit: '勺' }, { name: '葱', quantity: 1, unit: '根' },
+  ],
+  steps: ['鸡翅两面划两刀，冷水下锅加姜片焯水，捞出沥干。', '少油把鸡翅煎到两面金黄。', '倒入可乐、生抽、老抽，没过鸡翅，大火烧开转中火。', '收汁到浓稠发亮，撒葱花出锅。'],
+};
+const DEMO_EVIDENCE = { id: 'ev-demo-cola', kind: 'article', locator: '分享文本', text: '可乐鸡翅：鸡翅中10个、可乐330毫升、姜3片、生抽2勺、老抽1勺。焯水后煎到金黄，加可乐和酱油烧开，收汁出锅。' };
+async function fakeRecipeService() {
+  let phase = 'running';
+  const job = () => ({ id: 'demo-job', kind: 'link', status: phase, attempts: 1, createdAt: Date.now() / 1000, updatedAt: Date.now() / 1000, error: '', input: { share: DEMO_LINK, article: '' },
+    result: phase === 'succeeded' ? { recipes: [DEMO_RECIPE], evidence: [DEMO_EVIDENCE], warnings: [] } : {},
+    events: phase === 'succeeded' ? [] : [{ sequence: 1, type: 'progress', message: '正在读取分享内容…' }] });
+  await page.route('**/api/jobs', route => route.fulfill({ json: route.request().method() === 'POST' ? job() : { jobs: [] } }));
+  await page.route('**/api/jobs/demo-job**', route => route.fulfill({ json: job() }));
+  return { done: () => { phase = 'succeeded'; } };
+}
+async function typeText(sel, text, perChar = 0.035) {
+  for (let i = 2; i <= text.length; i += 2) {
+    await page.evaluate(([s, v]) => { const el = document.querySelector(s); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, [sel, text.slice(0, i)]);
+    await hold(perChar * 2);
+  }
+  await page.evaluate(([s, v]) => { document.querySelector(s).value = v; }, [sel, text]);
 }
 // Put the app in a known state before recording: a locked meal of pepper pork and tomato eggs.
 async function seed(prepared = false) {
@@ -183,6 +232,62 @@ const scenes = {
     await tap('#sheet-body form button[type="submit"]');                                // confirm
     await hold(0.3); await scrollTo('.ready-row', 0.7, 330);
     await hold(1.0);
+  },
+  async link() {
+    await login();
+    const service = await fakeRecipeService();
+    await page.evaluate(() => document.querySelector('#navigation [data-page="recipes"]').click());
+    await page.waitForTimeout(300);
+    await hold(0.4);
+    await tap('.page-heading [data-action="add-recipe"]');          // + new recipe
+    await hold(0.35);
+    await tap('#sheet-body [data-action="import"]');                 // paste a share link
+    await hold(0.3);
+    await tap('#sheet-body textarea[name="share"]');
+    await typeText('#sheet-body textarea[name="share"]', DEMO_LINK);
+    await hold(0.25);
+    await tap('#sheet-body form button[type="submit"]');             // generate the card
+    await page.waitForTimeout(600);
+    await hold(1.1);                                                  // "reading the post" progress
+    service.done();
+    await run(1.6);                                                   // the poll picks up the finished card
+    await page.waitForTimeout(800);
+    await hold(0.3);
+    await scrollSheet(420, 1.0);                                      // read the ingredients and steps
+    await hold(0.9);
+    await tap('#sheet-body [data-action="job-save"]');               // keep it
+    await page.waitForTimeout(900);
+    await hold(1.0);
+  },
+  async random() {
+    await page.evaluate(() => document.querySelector('#navigation [data-page="recipes"]').click());
+    await hold(0.4);
+    await tap('[data-action="random"]');                              // roll the dice
+    await hold(0.8);
+    await tap('#sheet-body [data-action="reroll"]');                  // try again
+    await hold(0.7);
+    await tap('#sheet-body [data-action="random-add"]');              // these two for tonight
+    await hold(1.0);
+  },
+  async dinner() {
+    await seed(true);
+    await hold(0.2); await scrollTo('[data-action="begin"]', 0.5, 500);
+    await tap('[data-action="begin"]');                               // start cooking
+    await hold(0.4);
+    await scrollTo('[data-action="finish"]', 0.4, 480);
+    await tap('[data-action="finish"]');                              // done, record it
+    await hold(0.7);
+    page.once('filechooser', chooser => chooser.setFiles(path.resolve('public', 'dinner.jpg')));
+    await tap('[data-action="photo"]');                               // take a photo
+    await page.waitForSelector('#sheet-body .photo-preview', { timeout: 10000 }); await page.waitForTimeout(800);
+    await hold(1.4);
+    await tap('#sheet-body [data-action="share-record"]');           // make a share card
+    await page.waitForSelector('#share-line', { timeout: 10000 }); await page.waitForTimeout(800);
+    await hold(0.5);
+    await tap('#share-line'); await typeInto('#share-line', '今晚辛苦啦，下次换我做', 0.07);
+    await tap('[data-action="share-line"]');
+    await page.waitForTimeout(1000);
+    await hold(0.3); await scrollSheet(9999, 1.0); await hold(1.4);
   },
   async finish() {
     await seed(true);
