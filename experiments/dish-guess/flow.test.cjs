@@ -383,7 +383,9 @@ const askSetup = () => {
 
 // ---- 页面流程 ----
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://example.test/' });
+const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://example.test/',
+  // 页面按当前时间选餐别，固定成晚上，测试结果不随跑的时间变
+  beforeParse(w) { w.Date.prototype.getHours = () => 19; } });
 const { window } = dom, doc = window.document;
 const errors = []; window.addEventListener('error', e => errors.push(e.message));
 const click = el => { assert(el, '要点的按钮不存在'); el.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); };

@@ -130,6 +130,8 @@ test('the chef marks a dish 外面买 before locking, and it adds no food to pre
   ui.click('role','role','chef');ui.click('nav','page','meal');ui.click('lock');
   assert.ok(!ui.find('buy'),'locked: back to choosing to change it');assert.match(ui.w.document.getElementById('screen').textContent,/外面买 · 1 份/);
   assert.ok(!ui.saved().state.meal.needs.some(need=>need.name==='猪肉'));
+  ui.click('begin');ui.click('finish');ui.click('nav','page','mine');ui.click('record');
+  assert.match(ui.w.document.querySelector('#sheet-body').textContent,/青椒炒肉 · 外面买/,'the record says which dish was bought');
   ui.dom.window.close();
 });
 

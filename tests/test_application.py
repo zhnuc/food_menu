@@ -49,6 +49,13 @@ class ApplicationTests(unittest.TestCase):
         with patch('recipe_tags.ai_tags',side_effect=ValueError('secret')):
             response=self.client.post('/api/recipes/tags',json={'ids':['x']});self.assertEqual(response.status_code,502);self.assertNotIn('secret',response.text)
 
+    def test_pick_preferences_keep_the_range(self):
+        self.register()
+        save=lambda prefs:self.client.post('/api/picks/prefs',json={'prefs':prefs})
+        self.assertEqual(save({'occasion':'简单','scope':'book'}).status_code,200)
+        self.assertEqual(self.client.get('/api/picks').json()['prefs']['scope'],'book')
+        self.assertEqual(save({'scope':'everything'}).status_code,400)
+
     def test_pick_runs_are_private_to_each_account(self):
         run={'id':'run-0001','startedAt':'2026-11-12T03:04:05.678Z','dishes':[{'name':'宫保鸡丁'}],'screens':[{'shown':['宫保鸡丁','麻婆豆腐']}]}
         self.assertEqual(self.client.post('/api/picks',json={'run':run}).status_code,401)

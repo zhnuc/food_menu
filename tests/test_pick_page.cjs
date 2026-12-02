@@ -141,3 +141,20 @@ test('从推荐菜里挑 filters, searches and keeps the ticked dishes with thei
   ui.click('add-recipe');ui.click('library-browse');assert.ok(rows().every(r=>r.dataset.id!==id || r.disabled),'already kept');
   ui.dom.window.close();
 });
+
+test('a signed-in visit tags unmatched recipes once and stores them for the family',async()=>{
+  const ui=setup();await tick();
+  const dish=JSON.parse(library).dishes[0],asked=[],commands=[],plain=ui.w.fetch;
+  ui.w.fetch=async(url,options)=>{
+    if(String(url)==='/api/recipes/tags'){const ids=JSON.parse(options.body).ids;asked.push(ids);return {ok:true,json:async()=>({tags:{[ids[0]]:tagsOf(dish)}})};}
+    return plain(url,options);
+  };
+  Object.assign(ui.w.AccountClient,{user:{id:'me',nickname:'我'},offline:false,syncing:true,pending:false,command:async(kind,payload,context)=>{commands.push({kind,payload,role:context.role});}});
+  ui.click('role','role','foodie');ui.click('nav','page','recipes');await tick();await tick();
+  assert.equal(JSON.stringify(asked),JSON.stringify([['demo-pepper']]),'recipes named like a library dish are not sent');
+  assert.equal(commands.length,0,'waits while the family is saving something else');
+  ui.w.AccountClient.syncing=false;await new Promise(resolve=>setTimeout(resolve,700));
+  assert.equal(commands.length,1);assert.equal(commands[0].kind,'recipe.tags');assert.equal(commands[0].role,'foodie');assert.deepEqual(Object.keys(commands[0].payload.tags),['demo-pepper']);
+  ui.click('pick-scope','scope','all');await tick();assert.equal(asked.length,1,'asked once per visit');
+  ui.dom.window.close();
+});
