@@ -27,7 +27,7 @@ export function mineModel() {
       emptyText:calendarDay?'这天还没有做饭记录。':'这个月还没有记录，做好一餐后就会留在这里。'}}};
 }
 
-function showRecord(record) {sheetView('这一餐，值得留念','record',{vm:{id:record.id,when:`${new Date(record.at).toLocaleString('zh-CN')} · ${record.dishes.length} 道菜`,dishes:record.dishes.map(dish=>dish.name),photo:record.photo || '',unrecorded:record.unrecorded.length>0}},'record-'+record.id);}
+function showRecord(record) {sheetView('这一餐，值得留念','record',{vm:{id:record.id,when:`${new Date(record.at).toLocaleString('zh-CN')} · ${record.dishes.length} 道菜`,dishes:record.dishes.map(dish=>dish.name+(dish.buy?' · 外面买':'')),photo:record.photo || '',unrecorded:record.unrecorded.length>0}},'record-'+record.id);}
 
 // Share cards use the notebook colours: paper, soy-brown ink, tomato accents.
 const ink={paper:'#fbf6ec',frame:'#e0cfb3',text:'#3b2a20',muted:'#8a7563',tomato:'#c94d33',rule:'#ebdfcb',yolk:'#f7d77a',serif:'"Songti SC","Noto Serif SC","SimSun",serif',sans:'"PingFang SC","Microsoft YaHei",sans-serif'};

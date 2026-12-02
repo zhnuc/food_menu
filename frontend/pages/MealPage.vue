@@ -35,7 +35,15 @@ const steps=['选菜','备菜','烹饪','完成'];
     <div v-if="vm.dishes.length" class="meal-summary">
       <div v-for="dish in vm.dishes" :key="dish.id" class="menu-row">
         <span class="menu-dish"><PrivateImage :url="dish.cover" :class="{'dish-illustration':dish.illustration}" width="44" height="44" /></span>
-        <div><strong>{{ dish.name }}</strong><small>{{ vm.status==='draft'?'本餐份数可以调整':dish.servings+' 份 · 菜单已固定' }}</small></div>
+        <div>
+          <strong>{{ dish.name }}</strong>
+          <span v-if="vm.status==='draft' && vm.chef" class="buy-toggle" role="group" :aria-label="dish.name+'自己做还是外面买'">
+            <button data-action="buy" :data-id="dish.id" data-buy="false" :aria-pressed="!dish.buy">自己做</button>
+            <button data-action="buy" :data-id="dish.id" data-buy="true" :aria-pressed="dish.buy">外面买</button>
+          </span>
+          <small v-else-if="vm.status==='draft'">{{ dish.buy?'外面买 · ':'' }}本餐份数可以调整</small>
+          <small v-else>{{ dish.buy?'外面买 · ':'' }}{{ dish.servings }} 份 · 菜单已固定</small>
+        </div>
         <template v-if="vm.status==='draft'">
           <div class="quantity-stepper">
             <button data-action="servings" :data-id="dish.id" data-delta="-1" :aria-label="'减少'+dish.name+'份数'">−</button>

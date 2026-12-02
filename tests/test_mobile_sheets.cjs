@@ -203,9 +203,9 @@ test('add recipe entries route to the import, photo, manual and text flows',asyn
   const ui=setup(null,null,accountFor('entry-user'));await tick();const created=[];
   ui.w.JobsClient.create=async(kind,input)=>{created.push([kind,input]);return {id:'entry-job',status:'queued',result:{},events:[]};};
   ui.click('nav','page','recipes');ui.click('add-recipe');assert.equal(ui.title(),'收藏一个新味道');
-  const entries=[...ui.w.document.querySelectorAll('.entry-list button')];assert.equal(entries.length,4);
-  assert.deepEqual(entries.map(b=>b.dataset.action),['import','generate-image','manual','generate-text']);
-  assert.match(entries[0].textContent,/贴一个分享链接.*把刷到的美食，变成菜谱/);assert.match(entries[2].textContent,/自己写一道菜.*记下你的拿手配方/);
+  const entries=[...ui.w.document.querySelectorAll('.entry-list button')];assert.equal(entries.length,5);
+  assert.deepEqual(entries.map(b=>b.dataset.action),['import','generate-image','library-browse','manual','generate-text']);
+  assert.match(entries[0].textContent,/贴一个分享链接.*把刷到的美食，变成菜谱/);assert.match(entries[2].textContent,/从推荐菜里挑/);assert.match(entries[3].textContent,/自己写一道菜.*记下你的拿手配方/);
   assert.equal(entries[0].querySelector('svg use').getAttribute('href'),'#i-link');
   ui.click('generate-image');assert.equal(ui.title(),'识别菜谱图片');const image=ui.w.document.querySelector('[name="image"]');assert.equal(image.type,'file');assert.equal(image.required,true);assert.equal(image.getAttribute('accept'),'image/jpeg,image/png,image/webp');
   ui.click('add-recipe');ui.click('generate-text');assert.equal(ui.title(),'说说你想做什么');assert.equal(ui.w.document.querySelector('[name="prompt"]').required,true);

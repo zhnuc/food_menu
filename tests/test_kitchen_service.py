@@ -216,6 +216,85 @@ class KitchenTests(unittest.TestCase):
         card['trial']=True;self.command('recipe.upsert',{'recipe':card})
         self.assertTrue(self.current()['snapshot']['recipeData']['recipes'][0]['trial'])
 
+    def test_foodie_tries_a_library_dish_without_editing_the_book(self):
+        evidence={'id':'ev-lib','kind':'article','text':'AI 生成','locator':'AI生成 · 推荐菜库'}
+        card={'id':'lib-0123456789','name':'叉烧包','servings':1,'trial':True,'art':'/assets/dishes/guess/d042.webp','peopleNote':'大约够 2 个人吃',
+              'ingredients':[{'name':'面粉','quantity':250,'unit':'克'}],'steps':['蒸熟'],'evidenceIds':['ev-lib']}
+        book=len(self.current()['snapshot']['recipeData']['recipes'])
+        self.command('meal.try',{'recipe':card,'evidence':{'ev-lib':evidence}},role='foodie')
+        self.command('meal.try',{'recipe':card,'evidence':{'ev-lib':evidence}},role='foodie')
+        data=self.current()['snapshot'];recipes=data['recipeData']['recipes']
+        self.assertEqual(len(recipes),book+1);self.assertTrue(recipes[0]['trial']);self.assertEqual(recipes[0]['art'],card['art'])
+        self.assertEqual([r['recipeId'] for r in data['state']['meal']['selections']].count('lib-0123456789'),1)
+        # Only trial cards, never a change to a card in the book; the foodie still cannot edit recipes.
+        kept=copy.deepcopy(recipes[1]);kept['name']='改掉了';kept['trial']=True
+        self.command('meal.try',{'recipe':kept},role='foodie')
+        self.assertNotEqual(self.current()['snapshot']['recipeData']['recipes'][1]['name'],'改掉了')
+        for bad in ({**card,'id':'lib-x2','trial':False},{**card,'id':'lib-x3','art':'https://evil.invalid/a.png'},{**card,'id':'lib-x4','evidenceIds':['ev-missing']}):
+            with self.assertRaises(AccountError):self.command('meal.try',{'recipe':bad},role='foodie')
+        with self.assertRaises(AccountError):self.command('recipe.upsert',{'recipe':card},role='foodie')
+        self.lock()
+        with self.assertRaises(AccountError):self.command('meal.try',{'recipe':{**card,'id':'lib-x5'},'evidence':{'ev-lib':evidence}},role='foodie')
+
+    def library_card(self,dish):
+        return {'id':dish['id'],'name':dish['name'],'servings':1,'art':dish['img'],'steps':list(dish['recipe']['steps']),'evidenceIds':['ev-lib'],
+                'ingredients':[{'name':n,'quantity':q if u else None,'unit':u or ''} for n,q,u in dish['recipe']['ingredients']]}
+
+    def test_either_role_keeps_unchanged_library_dishes_all_or_none(self):
+        import recipe_tags
+        first,second,third=list(recipe_tags.LIBRARY.values())[:3]
+        evidence={'ev-lib':{'id':'ev-lib','kind':'article','text':'AI 生成','locator':'AI生成 · 推荐菜库'}}
+        keep=lambda *cards,**kw:self.command('recipe.keep',{'recipes':list(cards),'evidence':evidence},**kw)
+        ids=lambda:[r['id'] for r in self.current()['snapshot']['recipeData']['recipes']]
+        keep(self.library_card(first),role='foodie');self.assertEqual(ids(),[first['id'],'pepper'])
+        good=self.library_card(second)
+        for bad in ({**good,'steps':['随便写的']},{**good,'id':'pepper'},{**good,'id':'lib-other'},{**good,'name':'别的菜'}):
+            with self.assertRaises(AccountError):keep(self.library_card(third),bad,role='foodie')
+        self.assertEqual(ids(),[first['id'],'pepper'])
+        self.command('meal.try',{'recipe':{**good,'trial':True,'tag':'新菜'},'evidence':evidence},role='foodie')
+        keep(good,role='foodie');card=self.current()['snapshot']['recipeData']['recipes'][0]
+        self.assertEqual(card['id'],second['id']);self.assertNotIn('trial',card);self.assertNotIn('tag',card)
+
+    def test_every_library_dish_can_be_kept(self):
+        import recipe_tags,kitchen_service
+        for dish in recipe_tags.LIBRARY.values():
+            self.assertTrue(recipe_tags.from_library(kitchen_service.recipe(self.library_card(dish))),dish['name'])
+            recipe_tags.check({**{k:dish[k] for k in recipe_tags.FIELDS},'v':recipe_tags.VERSION})
+
+    def test_tags_are_checked_kept_and_dropped_on_rename(self):
+        import recipe_tags
+        dish=next(iter(recipe_tags.LIBRARY.values()));tags={**{k:dish[k] for k in recipe_tags.FIELDS},'v':recipe_tags.VERSION}
+        self.command('recipe.tags',{'tags':{'pepper':tags}},role='foodie')
+        card=lambda:self.current()['snapshot']['recipeData']['recipes'][0]
+        self.assertEqual(card()['tags'],tags)
+        for bad in ({**tags,'form':'没有的形式'},{**tags,'extra':1},{**tags,'heat':True},{**tags,'meals':[]},{**tags,'v':'v2'},{**tags,'mains':[['x']]}):
+            with self.assertRaises(AccountError):self.command('recipe.tags',{'tags':{'pepper':bad}})
+        # Tags from another version never block a save; a rename clears them.
+        self.command('recipe.upsert',{'recipe':{**card(),'tags':{**tags,'v':'v2'}}});self.assertNotIn('tags',card())
+        self.command('recipe.tags',{'tags':{'pepper':tags}})
+        self.command('recipe.upsert',{'recipe':{**card(),'name':'别的菜'}});self.assertNotIn('tags',card())
+        self.command('recipe.tags',{'tags':{'pepper':tags}});self.command('recipe.upsert',{'recipe':{**card(),'coverImage':None}});self.assertIn('tags',card())
+        self.command('recipe.upsert',{'recipe':{**card(),'steps':['改成清蒸']}});self.assertNotIn('tags',card())
+        # AI answers: unknown values are dropped, but a missing form rejects the dish.
+        self.assertEqual(recipe_tags.clean({**tags,'mains':['没有',*tags['mains'],['x']],'heat':9})['mains'],tags['mains'])
+        self.assertIsNone(recipe_tags.clean({**tags,'form':'没有'}))
+
+    def test_chef_marks_a_dish_bought_and_it_needs_no_food(self):
+        self.command('meal.pick',{'recipeId':'pepper','selected':True})
+        with self.assertRaises(AccountError):self.command('meal.buy',{'recipeId':'pepper','buy':True},role='foodie')
+        for bad in ({'recipeId':'pepper','buy':'yes'},{'recipeId':'nothing','buy':True}):
+            with self.assertRaises(AccountError):self.command('meal.buy',bad)
+        self.command('meal.buy',{'recipeId':'pepper','buy':True})
+        self.assertEqual(self.state()['meal']['selections'][0]['buy'],True)
+        self.command('meal.lock');meal=self.state()['meal']
+        self.assertEqual(meal['needs'],[]);self.assertTrue(meal['dishes'][0]['buy'])
+        # Locked: changing it means going back to choosing first.
+        with self.assertRaises(AccountError):self.command('meal.buy',{'recipeId':'pepper','buy':False})
+        self.command('meal.unlock');self.command('meal.buy',{'recipeId':'pepper','buy':False})
+        self.assertNotIn('buy',self.state()['meal']['selections'][0])
+        self.command('meal.buy',{'recipeId':'pepper','buy':True});self.command('meal.lock');self.command('meal.begin');self.command('meal.finish')
+        self.assertTrue(self.state()['records'][0]['dishes'][0]['buy'])
+
     def test_edit_recipe_after_lock_keeps_fixed_dishes_and_needs(self):
         self.lock();card=copy.deepcopy(self.current()['snapshot']['recipeData']['recipes'][0]);card['ingredients'][0]['quantity']=900
         self.command('recipe.upsert',{'recipe':card})

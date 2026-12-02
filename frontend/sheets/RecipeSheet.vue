@@ -19,6 +19,7 @@ defineProps({vm:{type:Object,required:true}});
     <k-chip v-for="(item,i) in vm.ingredients" :key="i" component="span" :outline="false" data-konsta="chip">{{ item }}</k-chip>
   </div>
   <ol class="detail-steps"><li v-for="(step,i) in vm.steps" :key="i">{{ step }}</li></ol>
+  <p v-if="vm.library!==null" class="hint">推荐菜库里的家常做法，由 AI 生成，用量是估计值，做之前核对一下。{{ vm.library?vm.library+'。':'' }}</p>
   <p v-if="vm.demo" class="hint">演示配方，用于体验选菜和库存流程。</p>
   <a v-if="vm.source" :href="vm.source" target="_blank" rel="noopener noreferrer">查看原内容 ↗</a>
   <details v-if="vm.evidence.length" class="source-detail">

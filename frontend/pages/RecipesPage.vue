@@ -16,6 +16,7 @@ defineProps({vm:{type:Object,required:true}});
   </div>
 
   <div class="recipe-tools">
+    <UiButton v-if="!vm.chef" variant="tool" data-action="pick-mode" data-mode="pick"><UiIcon name="sparkle" />今天吃什么</UiButton>
     <UiButton variant="tool" data-action="random" :aria-disabled="String(vm.locked)"><UiIcon name="dice" />随机一下</UiButton>
     <UiButton variant="tool" data-action="share-book" :aria-disabled="String(!vm.count)"><UiIcon name="heart" />分享菜单</UiButton>
     <UiButton v-if="vm.history" variant="tool" class="history-button" data-action="jobs" :aria-label="vm.history.dot?'生成记录，有待处理的菜谱':null">

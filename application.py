@@ -1,6 +1,7 @@
 """Production ASGI entry point. Domain rules stay independent of HTTP."""
 import asyncio
 import json
+import mimetypes
 import os
 import re
 from contextlib import asynccontextmanager
@@ -15,7 +16,12 @@ from pipeline import parse
 from recipes import shopping
 import ai
 from job_service import Jobs
+from pick_store import Picks
+import recipe_tags
 import share_page
+
+# Python's table may lack webp (Windows, slim images); with nosniff, Safari and WebViews then refuse to show it.
+mimetypes.add_type('image/webp', '.webp')
 
 ROOT = Path(__file__).resolve().parent
 COOKIE = 'together_session'
@@ -61,6 +67,9 @@ def create_app(database=None):
         response.headers['X-Content-Type-Options']='nosniff'
         if request.url.path.startswith('/api/'):
             response.headers['Cache-Control']='no-store'
+        elif response.headers.get('content-type','').startswith('text/html') and 'Cache-Control' not in response.headers:
+            # Pages are checked on every open, so a new version's asset links reach the phone.
+            response.headers['Cache-Control']='no-cache'
         return response
 
     async def payload(request):
@@ -104,6 +113,38 @@ def create_app(database=None):
     @app.post('/api/jobs/{identity}/{action}')
     async def job_action(identity:str,action:str,request:Request):
         return await run_in_threadpool(Jobs(request.app.state.accounts).action,request.cookies.get(COOKIE,''),identity,action)
+
+    # 「今天吃什么」的记录和偏好：只读写自己账号的
+    @app.get('/api/picks')
+    async def list_picks(request:Request,since:str=''):
+        return await run_in_threadpool(Picks(request.app.state.accounts).list,request.cookies.get(COOKIE,''),since)
+
+    @app.post('/api/picks')
+    async def save_pick(request:Request):
+        body=await payload(request)
+        return await run_in_threadpool(Picks(request.app.state.accounts).save,request.cookies.get(COOKIE,''),body)
+
+    @app.post('/api/picks/prefs')
+    async def save_pick_prefs(request:Request):
+        body=await payload(request)
+        return await run_in_threadpool(Picks(request.app.state.accounts).save_prefs,request.cookies.get(COOKIE,''),body)
+
+    @app.post('/api/recipes/tags')
+    async def tag_recipes(request:Request):
+        # AI tags for family recipes whose name matches no library dish. Only returns
+        # them; the phone stores them with the recipe.tags command, like any edit.
+        body=await payload(request);ids=body.get('ids')
+        if not isinstance(ids,list) or not 0<len(ids)<=recipe_tags.MAX_BATCH or any(not isinstance(i,str) for i in ids):
+            raise AccountError('请选择要整理的菜谱')
+        store=request.app.state.accounts
+        current=await run_in_threadpool(store.current,request.cookies.get(COOKIE,''))
+        await run_in_threadpool(store.throttle,'recipe-tags:'+current['user']['id'])
+        cards=[card for card in current['snapshot']['recipeData']['recipes'] if card['id'] in ids and not card.get('tags')]
+        try:
+            tags=await run_in_threadpool(recipe_tags.ai_tags,cards)
+        except Exception:
+            raise AccountError('整理菜谱标签没有成功，请稍后再试',502)
+        return {'tags':tags,'version':recipe_tags.VERSION}
 
     @app.get('/media/{folder}/{name}')
     async def media(folder:str,name:str,request:Request):

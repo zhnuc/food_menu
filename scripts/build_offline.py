@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 web=ROOT/'web'
-files=sorted(path for path in web.rglob('*') if path.is_file() and path.name not in ('offline-assets.json','offline-worker.js') and path.suffix in ('.js','.css','.html','.json','.png','.svg','.woff2'))
+files=sorted(path for path in web.rglob('*') if path.is_file() and path.name not in ('offline-assets.json','offline-worker.js') and path.suffix in ('.js','.css','.html','.json','.png','.svg','.woff2','.webp'))
 digest=hashlib.sha256()
 for path in files:digest.update(path.relative_to(web).as_posix().encode());digest.update(path.read_bytes())
 (web/'offline-assets.json').write_text(json.dumps({'version':digest.hexdigest()[:16],'files':['/'+path.relative_to(web).as_posix() for path in files]},ensure_ascii=False,indent=2),encoding='utf-8')

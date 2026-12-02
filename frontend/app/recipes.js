@@ -11,7 +11,7 @@ export function forgetRecipesView() {recipeSearch='';randomRows=[];randomLocked=
 // One card's view model, shared by the recipe list and the ideas sheet.
 function recipeCardModel(card) {
   const cover=coverUrl(card);
-  return {id:card.id,name:card.name,tag:card.id.startsWith('demo-')?card.tag || '演示菜谱':'我的收藏',summary:card.ingredients.slice(0,3).map(row=>row.name).join(' · '),cover,illustration:cover.startsWith('/assets/dishes/'),tone:['red','green','orange'].includes(card.tone)?card.tone:'green',picked:state.meal.selections.some(row=>row.recipeId===card.id)};
+  return {id:card.id,name:card.name,tag:card.id.startsWith('demo-')?card.tag || '演示菜谱':card.id.startsWith('lib-')?'推荐菜':'我的收藏',summary:card.ingredients.slice(0,3).map(row=>row.name).join(' · '),cover,illustration:cover.startsWith('/assets/dishes/'),tone:['red','green','orange'].includes(card.tone)?card.tone:'green',picked:state.meal.selections.some(row=>row.recipeId===card.id)};
 }
 export function recipesModel() {
   const locked=state.meal.status!=='draft',query=recipeSearch.trim(),count=state.meal.selections.length;
@@ -32,7 +32,8 @@ export function openRecipe(card,fromMeal=false) {
     steps:card.steps,demo:card.id.startsWith('demo-'),source:safeLink(card.source),
     evidence:evidence.map(row=>({title:row.locator || row.kind,text:row.text,image:safeAsset(row.asset)})),
     pick:!fromMeal && state.meal.status==='draft'?(picked?'从本餐移除':'我想吃这道'):'',
-    trial:Boolean(state.recipes.find(row=>row.id===card.id)?.trial)
+    trial:Boolean(state.recipes.find(row=>row.id===card.id)?.trial),
+    library:card.id.startsWith('lib-')?(typeof card.peopleNote==='string'?card.peopleNote.slice(0,40):''):null
   }},'recipe-'+card.id+(fromMeal?'-meal':''));
 }
 
@@ -128,7 +129,9 @@ export const forms={
     });
     if(!ingredients.length)throw Error('至少添加一种食材');
     const steps=[...element.querySelectorAll('[name="recipeStep"]')].map(input=>input.value.trim()).filter(Boolean);
-    const card=store.normalize({...original,id:original?.id || C.uid(),name:values.name.trim(),servings:1,ingredients,coverImage:recipeDraft?.coverImage || null,steps,evidenceIds:original?.evidenceIds || [],source:original?.source || '',reviewMode:'用户手动记录'});
+    // A renamed dish loses its 今天吃什么 tags and is tagged again.
+    const {tags,...kept}=original || {};
+    const card=store.normalize({...kept,...(tags && original.name===values.name.trim()?{tags}:{}),id:original?.id || C.uid(),name:values.name.trim(),servings:1,ingredients,coverImage:recipeDraft?.coverImage || null,steps,evidenceIds:original?.evidenceIds || [],source:original?.source || '',reviewMode:'用户手动记录'});
     if(!card.name || !card.steps.length)throw Error('请填写菜名和制作步骤');
     return after(mutate('recipe.upsert',{recipe:card,evidence:Object.fromEntries(store.resolve(card).map(row=>[row.id,row]))},()=>{const index=state.recipes.findIndex(row=>row.id===card.id);if(index<0)state.recipes.unshift(card);else state.recipes[index]=card;}),
       ()=>{if(!card.id.startsWith('demo-') && !card.trial)rememberReal(card);closeSheet();});

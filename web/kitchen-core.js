@@ -91,9 +91,17 @@
     if(!row) throw Error('先选这道菜');
     row.servings=positive(value);
   }
+  // 外面买: the chef marks a chosen dish as bought, so it adds nothing to the needs.
+  function setBuy(state,id,buy) {
+    requireChef(state);requireDraft(state);
+    const row=state.meal.selections.find(row => row.recipeId===id);
+    if(!row) throw Error('先选这道菜');
+    if(typeof buy!=='boolean') throw Error('请选择自己做还是外面买');
+    if(buy) row.buy=true;else delete row.buy;
+  }
   function needsFor(dishes) {
     const rows=new Map();
-    for(const dish of dishes) for(const ingredient of dish.ingredients) {
+    for(const dish of dishes) if(!dish.buy) for(const ingredient of dish.ingredients) {
       const name=foodName(ingredient.name);
       const known=Number.isFinite(ingredient.quantity) && ingredient.quantity>=0 && ingredient.unit && !ingredient.pending;
       const normalized=amount(known ? ingredient.quantity*dish.targetServings/dish.servings : 0,ingredient.unit || '');
@@ -109,7 +117,7 @@
     return state.meal.selections.map(selection => {
       const recipe=state.recipes.find(row => row.id===selection.recipeId);
       if(!recipe) throw Error('已选菜谱不存在');
-      return {...clone(recipe),targetServings:selection.servings};
+      return {...clone(recipe),targetServings:selection.servings,...(selection.buy?{buy:true}:{})};
     });
   }
   function lock(state) {
@@ -290,6 +298,6 @@
     for(let i=pool.length-1;i>0;i--) {const j=Math.floor(random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
     return [...locked,...pool.slice(0,target-locked.length)];
   }
-  const api={uid,seed,clone,foodName,amount,available,reserved,remaining,allocations,ready,matching,isStatus,stapleName,water,staple,stapleStatus,stapleInfo,estimate,setStapleStatus,totalAvailable,toggleDish,setServings,needsFor,draftDishes,lock,unlock,shop,prepare,declare,undo,begin,finish,cancel,newMeal,addStock,reduceStock,sample,layoutZones,setLayout,moveStock,updateSpace,deleteSpace};
+  const api={uid,seed,clone,foodName,amount,available,reserved,remaining,allocations,ready,matching,isStatus,stapleName,water,staple,stapleStatus,stapleInfo,estimate,setStapleStatus,totalAvailable,toggleDish,setServings,setBuy,needsFor,draftDishes,lock,unlock,shop,prepare,declare,undo,begin,finish,cancel,newMeal,addStock,reduceStock,sample,layoutZones,setLayout,moveStock,updateSpace,deleteSpace};
   if(typeof module!=='undefined') module.exports=api;else globalThis.KitchenCore=api;
 })();

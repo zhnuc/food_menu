@@ -7,6 +7,7 @@ import './theme.css';
 import KitchenPage from './pages/KitchenPage.vue';
 import PrivateImage from './components/PrivateImage.vue';
 import RecipesPage from './pages/RecipesPage.vue';
+import PickPage from './pages/PickPage.vue';
 import MealPage from './pages/MealPage.vue';
 import MinePage from './pages/MinePage.vue';
 import JobsSheet from './sheets/JobsSheet.vue';
@@ -28,6 +29,7 @@ import PrepareSheet from './sheets/PrepareSheet.vue';
 import RandomSheet from './sheets/RandomSheet.vue';
 import IdeasSheet from './sheets/IdeasSheet.vue';
 import RecipeEntrySheet from './sheets/RecipeEntrySheet.vue';
+import LibrarySheet from './sheets/LibrarySheet.vue';
 import ImportSheet from './sheets/ImportSheet.vue';
 import GenerationSheet from './sheets/GenerationSheet.vue';
 import { start } from './app/controller.js';
@@ -37,10 +39,10 @@ import RecipeEditorSheet from './sheets/RecipeEditorSheet.vue';
 
 // Pages and sheets. Each receives a plain view model from the page controller;
 // buttons keep their data-action attributes, so actions still route through it.
-const views={kitchen:KitchenPage,recipes:RecipesPage,meal:MealPage,mine:MinePage,jobs:JobsSheet,'job-review':JobReview,
+const views={kitchen:KitchenPage,recipes:RecipesPage,pick:PickPage,meal:MealPage,mine:MinePage,jobs:JobsSheet,'job-review':JobReview,
   stock:StockSheet,'zone-stocks':ZoneStocksSheet,recipe:RecipeSheet,record:RecordSheet,share:ShareSheet,settings:SettingsSheet,family:FamilySheet,
   note:NoteSheet,auth:AuthSheet,profile:ProfileSheet,join:JoinSheet,move:MoveSheet,reduce:ReduceSheet,prepare:PrepareSheet,random:RandomSheet,
-  ideas:IdeasSheet,'recipe-entry':RecipeEntrySheet,import:ImportSheet,generation:GenerationSheet,
+  ideas:IdeasSheet,'recipe-entry':RecipeEntrySheet,library:LibrarySheet,import:ImportSheet,generation:GenerationSheet,
   'add-stock':AddStockSheet,'space-editor':SpaceEditorSheet,'recipe-editor':RecipeEditorSheet};
 const provider=children=>h(kKonstaProvider,{theme:'material',dark:false,autoThemeDetection:false},{default:()=>children});
 const propsOf=node=>Object.fromEntries([...node.attributes].map(attr=>[attr.name,attr.name==='disabled'?true:attr.value]));

@@ -1,0 +1,725 @@
+<title>今天吃什么</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;800&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+  /* 布局：单栏手机尺寸的手账页。顶部是这一顿，中间是两道菜，点一下就走；底部是测试记录 */
+  :root {
+    --bg: #f5eddd;
+    --card: #fffaf0;
+    --ink: #3a2b20;
+    --muted: #7a6753;
+    --line: #e0d1b8;
+    --accent: #c4452a;
+    --accent-ink: #ffffff;
+    --yolk: #f1c24d;
+    --scrim: rgba(40, 28, 20, .55);
+    --serif: "Noto Serif SC", "Songti SC", "STSong", serif;
+    --sans: "Noto Sans SC", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1c1612; --card: #2a2119; --ink: #f2e7d6; --muted: #b3a28d; --line: #46382c;
+      --accent: #e8714f; --accent-ink: #1c1612; --yolk: #d9a93a; --scrim: rgba(0, 0, 0, .65); color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #1c1612; --card: #2a2119; --ink: #f2e7d6; --muted: #b3a28d; --line: #46382c;
+    --accent: #e8714f; --accent-ink: #1c1612; --yolk: #d9a93a; --scrim: rgba(0, 0, 0, .65); color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.5;
+    padding-block: 14px 40px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  main { max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { font-family: var(--serif); font-weight: 800; font-size: 24px; margin: 0; letter-spacing: .02em; }
+  h1 span { background: linear-gradient(transparent 62%, var(--yolk) 62% 92%, transparent 92%); padding: 0 4px; }
+  .meter { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .meter b { color: var(--ink); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, summary:focus-visible, textarea:focus-visible { outline: 3px solid var(--yolk); outline-offset: 2px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; }
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+  .seg button { border: 1.5px solid var(--line); background: transparent; border-radius: 999px; padding: 2px 10px; font-size: 13px; color: var(--muted); }
+  .seg button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--card); }
+  .strip { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; color: var(--muted); }
+  .strip:empty, .state:empty { display: none; }
+  /* 这一顿已经确定的标签，点一下撤销；右边是还剩多少道 */
+  .state { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 14px; color: var(--muted); }
+  .pill { font-size: 14px; font-weight: 700; color: var(--accent-ink); background: var(--accent); border: 1.5px solid var(--accent); border-radius: 999px; padding: 1px 10px; }
+  .pill span { font-weight: 400; opacity: .85; }
+  .left { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .left b { color: var(--ink); font-size: 16px; }
+  .askbox { display: grid; gap: 12px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .answers { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .answers .wide { padding: 14px 4px; font-size: 17px; }
+  .answers.two { grid-template-columns: 1fr 1fr; }
+  .seg .lbl { font-size: 13px; color: var(--muted); align-self: center; }
+  .memo { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+  .memo .ghost { padding: 0; font-size: 13px; }
+  .wide.hot { outline: 3px solid var(--yolk); outline-offset: 2px; }
+  .ghost.settle { color: var(--accent); font-weight: 700; }
+  .chip { font-family: var(--serif); font-weight: 600; font-size: 14px; border: 1.5px solid var(--ink); border-radius: 999px; padding: 0 10px; background: var(--card); color: var(--ink); }
+  .card { background: var(--card); border: 1.5px solid var(--ink); border-radius: 14px; padding: 14px; box-shadow: 4px 5px 0 var(--line); display: grid; gap: 12px; overflow: hidden; }
+  .prompt { font-family: var(--serif); font-weight: 800; font-size: 21px; line-height: 1.3; margin: 0; text-wrap: balance; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .dish { position: relative; text-align: center; border: 1.5px solid var(--line); background: var(--bg); border-radius: 12px; padding: 8px 8px 10px; display: grid; gap: 2px; justify-items: center; align-content: start; min-width: 0; touch-action: none; }
+  .dish:hover { border-color: var(--ink); }
+  .dish img { width: 100%; max-width: 150px; aspect-ratio: 1; object-fit: contain; display: block; pointer-events: none; -webkit-user-drag: none; }
+  .dish strong { font-family: var(--serif); font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; }
+  .dish small { color: var(--muted); font-size: 12px; min-height: 18px; }
+  .dish.champ { border-color: var(--accent); border-width: 2.5px; }
+  .badge { position: absolute; top: 6px; left: 6px; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; border-radius: 999px; padding: 0 8px; z-index: 1; }
+  .mark { position: absolute; top: 34%; left: 50%; transform: translateX(-50%) rotate(-8deg); font-family: var(--serif); font-weight: 800; font-size: 22px; white-space: nowrap;
+    color: var(--accent); background: var(--card); border: 2.5px solid var(--accent); border-radius: 8px; padding: 0 10px; opacity: 0; pointer-events: none; z-index: 2; }
+  .swipe-hint { text-align: center; }
+  .cue { width: 100%; border: 0; background: none; color: var(--muted); font-size: 15px; min-height: 36px; padding: 4px; text-align: center; }
+  .cue:hover, .cue.on { color: var(--accent); font-weight: 700; }
+  .sketch { position: absolute; top: 6px; right: 6px; color: var(--muted); font-size: 11px; }
+  .wide { width: 100%; border: 1.5px solid var(--ink); background: var(--card); border-radius: 12px; padding: 10px 14px; font-size: 16px; font-weight: 500; }
+  .wide:hover { background: var(--bg); }
+  .wide.pri { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+  .wide.pri:hover { background: var(--accent); filter: brightness(1.06); }
+  .ghost { border: 0; background: none; color: var(--muted); padding: 6px 2px; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  /* 滚轮：一次只看三行，中间那行就是选中的原因 */
+  .wheelbox { position: relative; }
+  .wheelbox::after { content: ""; position: absolute; left: 0; right: 0; top: 52px; height: 52px; border-block: 1.5px solid var(--ink); pointer-events: none; }
+  .wheelbox:focus-within::after { border-color: var(--accent); }
+  .wheel { height: 156px; overflow-y: scroll; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; outline: none; cursor: grab; user-select: none; -webkit-user-select: none;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 35%, #000 65%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 35%, #000 65%, transparent); }
+  .wheel::-webkit-scrollbar { display: none; }
+  .wheel.dragging { cursor: grabbing; scroll-snap-type: none; }
+  .wheel::before, .wheel::after { content: ""; display: block; height: 52px; }
+  .wheel button { display: block; width: 100%; height: 52px; border: 0; background: none; scroll-snap-align: center; cursor: inherit; font-family: var(--serif); font-weight: 600; font-size: 20px; color: var(--muted); }
+  .wheel button.on { color: var(--ink); font-weight: 800; font-size: 22px; }
+  .hint { font-size: 13px; color: var(--muted); margin: 0; }
+  .note b { color: var(--ink); font-weight: 500; }
+  .tags { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+  .tag { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; color: var(--muted); background: var(--bg); }
+  .tag.flag { border-color: var(--accent); color: var(--accent); text-decoration: line-through; }
+  .picked { display: grid; gap: 8px; }
+  .picked-item { display: grid; grid-template-columns: 56px 1fr auto; gap: 12px; align-items: center; border-bottom: 1px dotted var(--line); padding-bottom: 8px; }
+  .picked-item img { width: 56px; height: 56px; object-fit: contain; }
+  .picked-item strong { font-family: var(--serif); font-size: 18px; overflow-wrap: anywhere; }
+  .picked-item small { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+  .stamp { justify-self: start; font-family: var(--serif); font-weight: 800; color: var(--accent); border: 2px solid var(--accent); border-radius: 8px; padding: 2px 10px; transform: rotate(-3deg); font-size: 15px; }
+  .ask { display: grid; gap: 6px; }
+  .ask label, .ask .q { font-size: 14px; color: var(--muted); }
+  .rate { display: flex; gap: 8px; flex-wrap: wrap; }
+  .rate button { border: 1.5px solid var(--ink); background: var(--card); border-radius: 999px; padding: 4px 14px; font-size: 15px; }
+  .rate button[aria-pressed="true"] { background: var(--ink); color: var(--card); }
+  textarea { width: 100%; min-height: 60px; font: inherit; font-size: 14px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+  details { border-top: 1.5px dashed var(--line); padding-top: 10px; }
+  summary { cursor: pointer; font-weight: 700; font-size: 15px; }
+  .tablewrap { overflow-x: auto; margin-top: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 4px 8px; border-bottom: 1px dotted var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 500; }
+  .hist { display: grid; gap: 2px; margin-top: 8px; font-size: 13px; }
+  .hist div { display: flex; gap: 10px; justify-content: space-between; border-bottom: 1px dotted var(--line); padding: 3px 0; }
+  .hist span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .hist span:last-child { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+  .small-btn { border: 1.5px solid var(--ink); background: var(--card); border-radius: 8px; padding: 4px 10px; font-size: 13px; }
+  #dump { min-height: 80px; margin-top: 8px; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+  .modal { position: fixed; inset: 0; background: var(--scrim); display: grid; place-items: center; z-index: 10; overflow-y: auto;
+    padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+  .modal[hidden], textarea[hidden] { display: none; }
+  .sheet { width: 100%; max-width: 400px; background: var(--card); border: 1.5px solid var(--ink); border-radius: 16px; box-shadow: 5px 6px 0 var(--line); padding: 18px; display: grid; gap: 10px; justify-items: center; text-align: center; }
+  .sheet img { width: 168px; height: 168px; max-width: 100%; object-fit: contain; }
+  .sheet h2 { font-family: var(--serif); font-weight: 800; font-size: 32px; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+</style>
+
+<main>
+  <header>
+    <h1><span>今天吃什么</span></h1>
+    <div class="meter" id="meter"></div>
+  </header>
+  <div class="controls">
+    <div class="seg" id="meals" role="group" aria-label="这一顿"></div>
+  </div>
+  <p class="hint memo" id="memo" hidden></p>
+  <div class="strip" id="strip"></div>
+  <div class="state" id="state"></div>
+  <section class="card" id="card" aria-live="polite"></section>
+  <details id="stats">
+    <summary>测试记录</summary>
+    <p class="hint" id="saveState" style="margin-top:6px"></p>
+    <div class="tablewrap"><table id="statTable"></table></div>
+    <div class="hist" id="hist"></div>
+    <div class="toolbar">
+      <button class="small-btn" id="copy">复制我的记录</button>
+      <button class="small-btn" id="forget">清除我看过的菜</button>
+    </div>
+    <textarea id="dump" readonly hidden aria-label="记录文本"></textarea>
+  </details>
+  <p class="hint">约 /*COUNT*/ 道菜的标签和常见度是 AI 初稿。</p>
+</main>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mName" hidden>
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<script>
+/*PICKER*/
+</script>
+<script>
+const DISHES = /*DATA*/;
+const IMG = /*IMG*/;
+const P = window.DishPicker;
+const MEALS = ['早餐', '午餐', '晚餐', '夜宵'];
+const KEY = { runs: 'dishGuess.runs.v6', seen: 'dishGuess.seen.v5', swiped: 'dishGuess.swiped', prefs: 'dishGuess.prefs.v1' };
+const OCCASIONS = [{ id: '简单', label: '简单吃点' }, { id: '丰盛', label: '吃顿好的' }];
+const PLAIN_CHOICES = [{ key: 'no', label: '不想吃' }, { key: 'any', label: '都行' }, { key: 'yes', label: '对' }];
+const WHEEL_ROW = 52;
+const MODE_LABEL = { linear: '标签打分', tags: '边比边确认（旧版）', duel: '二选一（旧版）', grid: '4 选 1（已下线）' };
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const num = (x, n = 1) => (x === null || isNaN(x)) ? '—' : x.toFixed(n);
+
+let st, view, set, ask = null, snaps, run, shownAt, dishStart, mealChoice = null, wheelIndex = 0;
+const prefs = Object.assign({ occasion: '简单', avoid: [] }, load(KEY.prefs, {}));
+delete prefs.where;
+prefs.avoid = P.AVOIDS.map(a => a.id).filter(id => (prefs.avoid || []).includes(id));
+prefs.noAsk = P.AVOIDS.map(a => a.id).filter(id => (prefs.noAsk || []).includes(id));
+let db = null, viewer = null, canSave = false, cloudRuns = null, writing = Promise.resolve(), profile = null;
+
+// ---- 记忆：选中过的菜几天内少出现，看过的菜当天少出现 ----
+function memoryNow() {
+  const seen = load(KEY.seen, {}), now = Date.now(), out = {};
+  for (const [name, x] of Object.entries(seen)) {
+    const days = (now - x.t) / 864e5;
+    const v = x.chosen ? 2.5 * Math.exp(-days / 3) : 0.8 * Math.exp(-days * 2);
+    if (v > 0.05) out[name] = v;
+  }
+  return out;
+}
+function rememberRun() {
+  if (!run) return;
+  const seen = load(KEY.seen, {}), t = Date.now();
+  run.screens.forEach(s => (s.shown || []).forEach(n => { if (!seen[n] || !seen[n].chosen) seen[n] = { t }; }));
+  run.screens.filter(s => s.reason === 'recent').forEach(s => s.shown.forEach(n => { seen[n] = { t, chosen: true }; }));
+  run.dishes.forEach(d => { seen[d.name] = { t, chosen: true }; });
+  keep(KEY.seen, seen);
+}
+
+// ---- 记录：每次选菜存成一条，第一次点击才开始算 ----
+function ensureRun() {
+  if (run) return;
+  run = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), version: 9, mode: 'linear', algo: P.VERSION, tagsVersion: 'v3', meal: st.mealType || '不限', mealAuto: mealChoice === null, occasion: st.occasion, avoid: st.avoid.slice(),
+    tester: viewer, startedAt: new Date().toISOString(), status: 'open', dishes: [], screens: [], flagged: [], wouldEat: null, effort: null, note: '',
+    memory: profile && profile.k ? { sessions: profile.k, fav: P.favorites(profile) } : null };
+}
+function saveRun() {
+  if (!run) return;
+  const copy = JSON.parse(JSON.stringify(run));
+  const all = load(KEY.runs, []), k = all.findIndex(x => x.id === copy.id);
+  if (k >= 0) all[k] = copy; else all.push(copy);
+  keep(KEY.runs, all.slice(-200));
+  if (db && canSave) {
+    writing = writing.then(() => db.doc('runs/' + copy.id).set(copy)).catch(() => { canSave = false; renderStats(); });
+  }
+  renderStats();
+}
+function closeRun() {
+  if (run && run.status === 'open') { run.status = 'quit'; saveRun(); }
+  rememberRun(); run = null;
+}
+
+// ---- 流程 ----
+function autoMeal() {
+  const h = new Date().getHours();
+  return h >= 5 && h < 10 ? '早餐' : h >= 10 && h < 14 ? '午餐' : h >= 14 && h < 21 ? '晚餐' : '夜宵';
+}
+// 长期口味只从自己的记录算：这台设备上的，加上云端里使用者编号是自己的
+function myRuns() {
+  const local = load(KEY.runs, []);
+  const mine = viewer && cloudRuns ? cloudRuns.filter(r => r.tester === viewer) : [];
+  const byId = {}; mine.concat(local).forEach(r => { byId[r.id] = r; });
+  return Object.values(byId);
+}
+// 每次开始先问简单吃点还是吃顿好的；改餐别时不再问
+function start(asked) {
+  closeRun();
+  const meal = mealChoice === null ? autoMeal() : (mealChoice === '不限' ? null : mealChoice);
+  profile = P.buildProfile(DISHES, myRuns(), { forgetBefore: prefs.forgetBefore || 0 });
+  st = P.create(DISHES, { mealType: meal, memory: memoryNow(), occasion: asked ? prefs.occasion : null, avoid: prefs.avoid, noAsk: prefs.noAsk, profile, recent: profile.recent });
+  snaps = []; dishStart = null; ask = null;
+  if (!asked) { view = 'occasion'; render(); return; }
+  show();
+}
+function onOccasion(o) { prefs.occasion = o; keep(KEY.prefs, prefs); start(true); }
+function show() {
+  set = P.nextSet(st);
+  if (set.length === 0) { view = 'empty'; render(); return; }
+  if (set.length === 1) st.champion = set[0];
+  if (P.finished(st) || set.length === 1) { view = 'confirm'; render(); return; }
+  view = 'choose'; shownAt = Date.now(); if (dishStart === null) dishStart = shownAt; render();
+}
+function push() { snaps.push({ state: P.snapshot(st), view, set: set.slice(), ask, run: run ? JSON.parse(JSON.stringify(run)) : null, shownAt, dishStart }); }
+// shown 的顺序就是左右位置；kind 是这一轮怎么出的菜（coarse 粗定位 / controlled 控制对比 / probe 探测 / open 没有留下的菜）
+function logScreen(pick, extra) {
+  const entry = Object.assign({ dish: st.picked.length + 1, round: st.round + 1, shown: set.map(i => DISHES[i].name), pick, kind: st.kind, focus: st.focus,
+    kept: st.champion !== null && set.includes(st.champion) ? DISHES[st.champion].name : null, left: P.remaining(st), ms: Date.now() - shownAt }, extra);
+  run.screens.push(entry);
+  return entry;
+}
+// p 是模型在你选之前，猜你会选这一道（两个都想吃时是左边那道）的把握，回放测试用
+const withGuess = entry => { if (st.last) entry.p = st.last.p; };
+// 每一步之后：比够了就确认，猜得明显就问一句，否则出下一对
+function advance() {
+  saveRun();
+  if (P.finished(st)) { view = 'confirm'; render(); return; }
+  ask = P.nextAsk(st);
+  if (ask) { view = 'ask'; shownAt = Date.now(); render(); return; }
+  show();
+}
+function onAnswer(choice, via) {
+  if (!ask) return;
+  ensureRun(); push();
+  const label = (ask.choices || PLAIN_CHOICES).find(c => c.key === choice).label;
+  run.screens.push({ dish: st.picked.length + 1, round: st.round, ask: ask.id, question: ask.text, dir: ask.dir, answer: label, kept: ask.kept, shown: [], via, ms: Date.now() - shownAt });
+  P.answer(st, ask, choice);
+  // 忌口：答"对"记成长期的不推，答"不是"以后不再问；都记在这台设备上
+  if (ask.avoid && choice === 'yes') { prefs.avoid = st.avoid.slice(); keep(KEY.prefs, prefs); }
+  if (ask.avoid && choice === 'any') { prefs.noAsk = prefs.noAsk.concat(ask.avoid); keep(KEY.prefs, prefs); }
+  ask = null; advance();
+}
+function onUntag(id) {
+  if (id.startsWith('v:')) { prefs.avoid = prefs.avoid.filter(a => a !== id.slice(2)); keep(KEY.prefs, prefs); }
+  ensureRun(); push();
+  run.screens.push({ dish: st.picked.length + 1, round: st.round, untag: id, shown: [], ms: 0 });
+  P.unsure(st, id); saveRun();
+  if (view === 'empty') { show(); return; }
+  if (view === 'ask') { ask = P.nextAsk(st); if (ask) render(); else show(); return; }
+  renderState();
+}
+function onSettle() {
+  if (st.champion === null) return;
+  ensureRun(); push();
+  run.screens.push({ dish: st.picked.length + 1, round: st.round, settle: DISHES[st.champion].name, left: P.remaining(st), shown: [], ms: Date.now() - shownAt });
+  view = 'confirm'; saveRun(); render();
+}
+function onPick(i, via, ms) { ensureRun(); push(); const e = logScreen(DISHES[i].name, { via, ms }); P.pick(st, i, set); withGuess(e); advance(); }
+function onBoth(via, ms) { ensureRun(); push(); const e = logScreen('两个都想吃', { via, ms }); P.both(st, set); withGuess(e); advance(); }
+function onReason(id) { view = 'choose'; ensureRun(); push(); logScreen('都不想吃', { reason: id, via: noneVia }); P.reject(st, set, id); advance(); }
+function onConfirm() {
+  ensureRun(); push();
+  const main = st.champion, also = st.also.slice(), ms = dishStart ? Date.now() - dishStart : 0;
+  run.dishes.push({ name: DISHES[main].name, taps: st.taps, rejects: st.rejects, ms, rounds: st.round, backups: P.backups(st).map(i => DISHES[i].name) });
+  also.forEach(i => run.dishes.push({ name: DISHES[i].name, both: true, taps: 0, ms: 0 }));
+  P.nextDish(st); view = 'meal'; dishStart = null; saveRun(); render();
+}
+function onMore() { push(); P.moreRound(st); show(); }
+function onRedo() { ensureRun(); push(); P.redo(st); saveRun(); show(); }
+function onAnother() { push(); show(); }
+function onFinish() { run.status = 'done'; view = 'final'; snaps = []; saveRun(); rememberRun(); render(); }
+function undo() {
+  const s = snaps.pop(); if (!s) return;
+  P.restore(st, s.state); view = s.view; set = s.set; ask = s.ask; run = s.run; shownAt = Date.now(); dishStart = s.dishStart;
+  saveRun(); render();
+}
+
+// ---- 显示 ----
+const leaf = v => v.split('/').pop();
+function shortTags(d) {
+  const out = [];
+  if (d.heat > 0) out.push(d.spicy === '麻辣' ? '麻辣' : P.LEVELS.heat[d.heat]);
+  const taste = d.flavors.map(v => v.split('/')[0]).find(v => ['酸', '甜', '酸甜'].includes(v));
+  if (taste) out.push(taste);
+  if (d.rich !== 1) out.push(P.LEVELS.rich[d.rich]);
+  if (d.soup === 2) out.push('带汤');
+  if (d.cold) out.push('凉的');
+  return out.slice(0, 3).join(' · ');
+}
+// 确认时列出来给人挑错的标签
+// 长期口味里的标签换成人话
+function tasteLabel(t) {
+  const [dim, v] = t.split(':');
+  if (dim === '形式') return P.FORM_LABEL[v] || v;
+  if (t === '冷热:凉') return '凉的';
+  if (dim === '辣型') return v;
+  return v;
+}
+function allTags(d) {
+  const out = [d.fancy ? '丰盛' : '简单', leaf(d.form), d.cold ? '凉' : '热', P.LEVELS.soup[d.soup], P.LEVELS.heat[d.heat]];
+  if (d.spicy) out.push(d.spicy);
+  out.push(P.LEVELS.rich[d.rich], ...d.mains.map(leaf), ...d.flavors.map(leaf), leaf(d.method), ...d.textures.map(leaf), P.LEVELS.weight[d.weight], P.LEVELS.oil[d.oil]);
+  return [...new Set(out)];
+}
+function dishCard(i) {
+  const d = DISHES[i], champ = i === st.champion;
+  return `<button class="dish${champ ? ' champ' : ''}" data-pick="${i}">${champ ? '<span class="badge">目前最想吃</span>' : ''}${d.own ? '' : '<span class="sketch">示意</span>'}
+    <span class="mark" aria-hidden="true">就它</span><img src="${IMG[d.img]}" alt="" draggable="false"><strong>${esc(d.name)}</strong><small>${shortTags(d)}</small></button>`;
+}
+const names = list => list.map(i => `<b>${esc(DISHES[i].name)}</b>`).join('、');
+function pickedList() {
+  return `<div class="picked">${run.dishes.map(x => { const d = DISHES.find(y => y.name === x.name);
+    return `<div class="picked-item"><img src="${IMG[d.img]}" alt=""><strong>${esc(x.name)}</strong><small>${x.both ? '一起选的' : x.taps + ' 次点击 · ' + num(x.ms / 1000, 0) + ' 秒'}</small></div>`; }).join('')}</div>`;
+}
+function renderState() {
+  const box = $('state');
+  if (view === 'meal' || view === 'final') { box.innerHTML = ''; return; }
+  const list = P.chips(st).map(c => `<button class="pill" data-untag="${c.id}" aria-label="撤销：${esc(c.text)}">${esc(c.text)}<span aria-hidden="true"> ×</span></button>`).join('');
+  box.innerHTML = `${list}<span class="left">还剩 <b>${P.remaining(st)}</b> 道</span>`;
+}
+function render() {
+  renderState();
+  const total = P.totalRounds(st), meal = st.mealType || '不限';
+  $('meals').innerHTML = MEALS.concat('不限').map(m => `<button data-meal="${m}" aria-pressed="${m === meal}">${m}</button>`).join('');
+  const fav = st.fromMemory ? P.favorites(profile).map(tasteLabel) : [];
+  $('memo').hidden = !st.fromMemory;
+  $('memo').innerHTML = st.fromMemory ? `<span>按你平时的口味起步${fav.length ? '，记得你常吃' + esc(fav.join('、')) : ''}</span><button class="ghost" id="forgetTaste">忘掉我的口味</button>` : '';
+  $('strip').innerHTML = st.picked.length ? '<span>已选</span>' + st.picked.map(i => `<span class="chip">${esc(DISHES[i].name)}</span>`).join('') : '';
+  $('meter').innerHTML = view === 'choose' ? `第 <b>${Math.min(st.round + 1, total)}</b> / ${total} 轮` : view === 'ask' ? '确认一下' : st.picked.length ? `已选 <b>${st.picked.length}</b> 道` : '';
+  const undoBtn = snaps.length ? '<button class="ghost" id="undo">← 上一步</button>' : '';
+  const card = $('card');
+  $('modal').hidden = view !== 'confirm';
+  if (view === 'choose') {
+    const title = st.round >= total - 1 ? '最后选一个' : '吃这个，还是那个？';
+    const also = st.also.length ? `<p class="hint note">也想吃：${names(st.also)}</p>` : '';
+    const teach = st.round === 0 && !load(KEY.swiped, false) ? '<p class="hint swipe-hint">← 往想吃的那边滑 →</p>' : '';
+    const settle = st.champion !== null ? `<button class="ghost settle" id="settle">就吃${esc(DISHES[st.champion].name)}</button>` : '';
+    card.innerHTML = `<h2 class="prompt">${title}</h2><button class="cue" id="both">↑ 两个都想吃</button><div class="grid" id="pair">${set.map(dishCard).join('')}</div><button class="cue" id="none">↓ 都不想吃</button>${teach}${also}
+      ${settle || undoBtn ? `<div class="row">${settle || '<span></span>'}${undoBtn}</div>` : ''}`;
+    bindSwipe();
+  } else if (view === 'occasion') {
+    card.innerHTML = `<h2 class="prompt">简单吃点，还是吃顿好的？</h2>
+      <div class="answers two">${OCCASIONS.map(o => `<button class="wide${o.id === prefs.occasion ? ' pri' : ''}" data-start-occasion="${o.id}">${o.label}</button>`).join('')}</div>
+      <p class="hint">简单：一碗面、一份盖饭、家常小炒。吃顿好的：硬菜、整条鱼、海鲜、火锅。</p>`;
+  } else if (view === 'ask') {
+    const why = ask.why.length ? `<p class="hint">${ask.dir > 0 ? '你刚选了' : '你刚跳过了'}：${ask.why.map(esc).join('、')}</p>` : '';
+    const ch = ask.choices || PLAIN_CHOICES, ids = ['askNo', 'askAny', 'askYes'];
+    const tip = ask.avoid ? `选“以后别推”之后每次都不再出现，可以在顶上撤销；“今天不想”只管这一次。`
+      : `选“对”还剩 ${ask.kept} 道，选“不想吃”还剩 ${ask.keptNo} 道，随时可以撤销。`;
+    card.innerHTML = `<div class="askbox" id="askBox"><h2 class="prompt">${esc(ask.text)}</h2>${why}
+      <div class="answers">${ch.map((c, k) => `<button class="wide${k === 2 ? ' pri' : ''}" id="${ids[k]}" data-choice="${c.key}">${c.label}</button>`).join('')}</div>
+      <p class="hint">${tip}</p></div>
+      ${undoBtn ? `<div class="row" style="justify-content:flex-end">${undoBtn}</div>` : ''}`;
+    bindAskSwipe();
+  } else if (view === 'reason') {
+    card.innerHTML = `<h2 class="prompt">哪里不对？</h2>
+      <div class="wheelbox"><div class="wheel" id="wheel" role="listbox" tabindex="0" aria-label="不想吃的原因">${P.REASONS.map((r, k) => `<button role="option" tabindex="-1" data-row="${k}">${r.label}</button>`).join('')}</div></div>
+      <button class="wide pri" id="wheelGo">换两道</button>
+      <div class="row"><button class="ghost" id="back">← 返回</button></div>`;
+    setupWheel();
+  } else if (view === 'confirm') {
+    card.innerHTML = '<h2 class="prompt">就这道了吗？</h2>';
+    const d = DISHES[st.champion], secs = dishStart ? num((Date.now() - dishStart) / 1000, 0) : '—';
+    const flagged = run ? run.flagged : [];
+    $('sheet').innerHTML = `<div class="hint">${st.taps} 次点击 · ${secs} 秒</div>
+      <img src="${IMG[d.img]}" alt="${esc(d.name)}"><h2 id="mName">${esc(d.name)}</h2>
+      ${d.own ? '' : '<p class="hint">示意图，这道菜还没有专属插画</p>'}
+      <div class="hint">${esc(d.region)}${d.region === '家常' ? '菜' : ''} · 标签不对就点一下</div>
+      <div class="tags">${allTags(d).map(t => `<button class="tag${flagged.includes(d.name + ':' + t) ? ' flag' : ''}" data-flag="${esc(d.name)}:${t}">${t}</button>`).join('')}</div>
+      ${st.also.length ? `<p class="hint note">也想吃：${names(st.also)}（会一起选上）</p>` : ''}
+      ${P.backups(st).length ? `<p class="hint note">备选：${names(P.backups(st))}</p>` : ''}
+      <button class="wide pri" id="confirm">${st.also.length ? `选定这 ${1 + st.also.length} 道菜` : '选定这道菜'}</button>
+      ${P.remaining(st) > 1 ? '<button class="wide" id="more">再比一轮类似的</button>' : ''}
+      <div class="row" style="width:100%;justify-content:center"><button class="ghost" id="redo">都不满意，重选这道</button>${undoBtn}</div>`;
+    setTimeout(() => { const b = $('confirm'); if (b) b.focus(); }, 0);
+  } else if (view === 'meal') {
+    card.innerHTML = `<span class="stamp">已选 ${run.dishes.length} 道</span>${pickedList()}
+      <button class="wide pri" id="another">再选下一道菜</button>
+      <div class="row"><button class="ghost" id="finish">就这些了</button>${undoBtn}</div>`;
+  } else if (view === 'final') {
+    const rate = (key, opts) => `<div class="rate">${opts.map(v => `<button data-rate="${key}" data-v="${v}" aria-pressed="${run[key] === v}">${v}</button>`).join('')}</div>`;
+    card.innerHTML = `<span class="stamp">这一顿</span>${pickedList()}
+      <div class="ask"><div class="q">这顿你会真的吃吗？</div>${rate('wouldEat', ['会', '也许', '不会'])}</div>
+      <div class="ask"><div class="q">选的过程累不累？</div>${rate('effort', ['不累', '还好', '有点累'])}</div>
+      <div class="ask"><label for="note">还有什么想说的（可不填）</label><textarea id="note">${esc(run.note)}</textarea></div>
+      <button class="wide pri" id="again">再来一次</button>`;
+  } else {
+    const strict = P.chips(st).length > 0;
+    card.innerHTML = strict
+      ? `<h2 class="prompt">没有符合条件的菜了</h2><p class="hint">点上面的 × 撤销一个条件，或者重新开始。</p><button class="wide" id="again">重新开始</button>${undoBtn ? `<div class="row" style="justify-content:flex-end">${undoBtn}</div>` : ''}`
+      : `<h2 class="prompt">这一顿的菜都看完了</h2><p class="hint">换一顿看看，或者清除看过的菜再来。</p><button class="wide" id="again">重新开始</button>`;
+  }
+}
+
+// ---- 手势：左右选一边，上滑两个都想吃，下滑都不想吃；点一下也行 ----
+const SWIPE_FAR = 70, SWIPE_FAST = 0.5, SWIPE_MIN = 30;
+let choosing = false, ignoreClick = false, noneVia = 'tap';
+const stillMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const unit = v => Math.max(-1, Math.min(1, v));
+function stamp(card, text, level) { const m = card.querySelector('.mark'); m.textContent = text; m.style.opacity = level; }
+function paintX(cards, dx) {
+  const t = unit(dx / 120), near = t > 0 ? 1 : 0, a = Math.abs(t);
+  cards.forEach((c, k) => {
+    const fav = k === near;
+    c.style.transition = 'none'; c.style.zIndex = fav ? 2 : 1;
+    c.style.transform = `translateX(${dx * 0.25}px) rotate(${t * (fav ? 3 : 1.5)}deg) scale(${fav ? 1 + 0.08 * a : 1 - 0.1 * a})`;
+    c.style.opacity = fav ? 1 : 1 - 0.55 * a;
+    stamp(c, '就它', fav ? Math.max(0, a * 1.6 - 0.4) : 0);
+  });
+}
+function paintY(cards, dy) {
+  const t = unit(dy / 120), up = t < 0, a = Math.abs(t);
+  cards.forEach((c, k) => {
+    c.style.transition = 'none';
+    c.style.transform = `translateY(${dy * 0.35}px) rotate(${(k ? 1 : -1) * a * 2}deg) scale(${up ? 1 + 0.05 * a : 1 - 0.08 * a})`;
+    c.style.opacity = up ? 1 : 1 - 0.55 * a;
+    stamp(c, up ? '都要' : '不要', Math.max(0, a * 1.6 - 0.4));
+  });
+  $('both').classList.toggle('on', up && a > 0.3);
+  $('none').classList.toggle('on', !up && a > 0.3);
+}
+function resetSwipe(cards) {
+  cards.forEach(c => { c.style.transition = 'transform .15s, opacity .15s'; c.style.transform = ''; c.style.opacity = ''; c.style.zIndex = ''; c.querySelector('.mark').style.opacity = 0; });
+  $('both').classList.remove('on'); $('none').classList.remove('on');
+}
+// 让卡片飞走，飞完再进入下一步
+function fly(moves, done) {
+  let finished = false;
+  const once = () => { if (finished) return; finished = true; choosing = false; done(); };
+  if (stillMotion() || !moves[0][0].animate) { once(); return; }
+  choosing = true;
+  moves.forEach(([el, to, easing]) => { el.animate([{ transform: el.style.transform || 'none', opacity: el.style.opacity || 1 }, to], { duration: 200, easing, fill: 'forwards' }); });
+  setTimeout(once, 220);
+}
+const pairCards = () => [...$('pair').querySelectorAll('.dish')];
+function commit(i, via) {
+  if (choosing) return;
+  const ms = Date.now() - shownAt, cards = pairCards(), win = cards.find(c => +c.dataset.pick === i), lose = cards.find(c => c !== win);
+  const side = cards.indexOf(win) === 1 ? 1 : -1;
+  win.style.zIndex = 2;
+  if (via === 'swipe') stamp(win, '就它', 1);
+  fly([[lose, { transform: `translateX(${-side * 130}%) rotate(${-side * 14}deg)`, opacity: 0 }, 'ease-in'], [win, { transform: 'scale(1.06)', opacity: 1 }, 'ease-out']], () => onPick(i, via, ms));
+}
+function commitBoth(via) {
+  if (choosing) return;
+  const ms = Date.now() - shownAt, cards = pairCards();
+  if (via === 'swipe') cards.forEach(c => stamp(c, '都要', 1));
+  fly(cards.map((c, k) => [c, { transform: `translateY(-30%) rotate(${k ? 3 : -3}deg) scale(1.06)`, opacity: 0 }, 'ease-in']), () => onBoth(via, ms));
+}
+function commitNone(via) {
+  if (choosing) return;
+  noneVia = via;
+  const cards = pairCards();
+  if (via === 'swipe') cards.forEach(c => stamp(c, '不要', 1));
+  fly(cards.map((c, k) => [c, { transform: `translateY(60%) rotate(${k ? 8 : -8}deg) scale(.9)`, opacity: 0 }, 'ease-in']), () => { view = 'reason'; render(); });
+}
+function bindSwipe() {
+  const box = $('pair'), cards = [...box.querySelectorAll('.dish')];
+  if (cards.length !== 2) return;
+  let down = false, axis = null, x0 = 0, y0 = 0, last = 0, lastT = 0, speed = 0;
+  box.addEventListener('pointerdown', e => {
+    if (e.button || choosing) return;
+    down = true; axis = null; x0 = e.clientX; y0 = e.clientY; lastT = Date.now(); speed = 0;
+  });
+  box.addEventListener('pointermove', e => {
+    if (!down) return;
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    if (!axis) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y'; // 一开始往哪个方向走，这次就只算哪个方向
+      last = axis === 'x' ? e.clientX : e.clientY;
+      try { box.setPointerCapture(e.pointerId); } catch (err) {}
+    }
+    const pos = axis === 'x' ? e.clientX : e.clientY, now = Date.now();
+    if (now > lastT) speed = (pos - last) / (now - lastT);
+    last = pos; lastT = now;
+    if (axis === 'x') paintX(cards, dx); else paintY(cards, dy);
+  });
+  const end = e => {
+    if (!down) return;
+    down = false;
+    if (!axis) return;
+    const dir = axis; axis = null;
+    ignoreClick = true; setTimeout(() => { ignoreClick = false; }, 60);
+    const d = dir === 'x' ? e.clientX - x0 : e.clientY - y0;
+    const flick = Math.abs(speed) > SWIPE_FAST && speed * d > 0 && Math.abs(d) > SWIPE_MIN;
+    if (e.type === 'pointercancel' || !(Math.abs(d) > SWIPE_FAR || flick)) { resetSwipe(cards); return; }
+    keep(KEY.swiped, true);
+    if (dir === 'x') commit(+cards[d > 0 ? 1 : 0].dataset.pick, 'swipe');
+    else if (d < 0) commitBoth('swipe');
+    else commitNone('swipe');
+  };
+  box.addEventListener('pointerup', end);
+  box.addEventListener('pointercancel', end);
+}
+
+function bindAskSwipe() {
+  const box = $('askBox');
+  let down = false, moved = false, x0 = 0;
+  const paint = dx => {
+    box.style.transition = 'none';
+    box.style.transform = `translateX(${dx * 0.35}px) rotate(${unit(dx / 160) * 2}deg)`;
+    $('askYes').classList.toggle('hot', dx > 30);
+    $('askNo').classList.toggle('hot', dx < -30);
+  };
+  box.addEventListener('pointerdown', e => { if (e.button) return; down = true; moved = false; x0 = e.clientX; });
+  box.addEventListener('pointermove', e => {
+    if (!down) return;
+    const dx = e.clientX - x0;
+    if (!moved) {
+      if (Math.abs(dx) < 8) return;
+      moved = true;
+      try { box.setPointerCapture(e.pointerId); } catch (err) {}
+    }
+    paint(dx);
+  });
+  const end = e => {
+    if (!down) return;
+    down = false;
+    if (!moved) return;
+    ignoreClick = true; setTimeout(() => { ignoreClick = false; }, 60);
+    const dx = e.clientX - x0;
+    if (e.type !== 'pointercancel' && Math.abs(dx) > SWIPE_FAR) { keep(KEY.swiped, true); onAnswer($(dx > 0 ? 'askYes' : 'askNo').dataset.choice, 'swipe'); return; }
+    box.style.transition = 'transform .15s'; box.style.transform = '';
+    $('askYes').classList.remove('hot'); $('askNo').classList.remove('hot');
+  };
+  box.addEventListener('pointerup', end);
+  box.addEventListener('pointercancel', end);
+}
+
+// ---- 滚轮：停在哪行就选哪个原因 ----
+function markWheel(i) {
+  wheelIndex = Math.max(0, Math.min(P.REASONS.length - 1, i));
+  $('wheel').querySelectorAll('button').forEach((b, k) => { b.classList.toggle('on', k === wheelIndex); b.setAttribute('aria-selected', k === wheelIndex); });
+}
+let wheelQuietUntil = 0;
+function wheelTo(i) {
+  markWheel(i);
+  wheelQuietUntil = Date.now() + 260; // 程序滚动途中不让经过的行抢选中
+  const w = $('wheel'), top = wheelIndex * WHEEL_ROW, still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (w.scrollTo) w.scrollTo({ top, behavior: still ? 'auto' : 'smooth' }); else w.scrollTop = top;
+}
+function setupWheel() {
+  const w = $('wheel');
+  markWheel(0);
+  w.addEventListener('scroll', () => {
+    if (Date.now() < wheelQuietUntil) return;
+    const i = Math.round(w.scrollTop / WHEEL_ROW);
+    if (i !== wheelIndex) markWheel(i);
+  }, { passive: true });
+  w.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); wheelTo(wheelIndex + (e.key === 'ArrowDown' ? 1 : -1)); }
+    else if (e.key === 'Enter') { e.preventDefault(); onReason(P.REASONS[wheelIndex].id); }
+  });
+  // 鼠标滚轮和触控板：攒够一点才走，一格只走一行，页面不跟着滚
+  let sum = 0, stepAt = 0, idle = 0;
+  w.addEventListener('wheel', e => {
+    e.preventDefault();
+    sum += e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * 156 : e.deltaY;
+    clearTimeout(idle); idle = setTimeout(() => { sum = 0; }, 220);
+    const now = Date.now();
+    if (Math.abs(sum) >= 40 && now - stepAt >= 110) { wheelTo(wheelIndex + (sum > 0 ? 1 : -1)); sum = 0; stepAt = now; }
+  }, { passive: false });
+  // 按住鼠标上下拖；手指走系统滚动，不用接管
+  let dragging = false, moved = false, y0 = 0, top0 = 0;
+  w.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch' || e.button) return;
+    dragging = true; moved = false; y0 = e.clientY; top0 = w.scrollTop; wheelQuietUntil = 0;
+  });
+  w.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    if (!moved) {
+      if (Math.abs(e.clientY - y0) <= 4) return;
+      moved = true;
+      w.classList.add('dragging');
+      try { w.setPointerCapture(e.pointerId); } catch (err) {}
+    }
+    w.scrollTop = top0 + y0 - e.clientY;
+    const i = Math.round(w.scrollTop / WHEEL_ROW);
+    if (i !== wheelIndex) markWheel(i);
+  });
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    w.classList.remove('dragging');
+    if (moved) { ignoreClick = true; setTimeout(() => { ignoreClick = false; }, 60); wheelTo(wheelIndex); }
+  };
+  w.addEventListener('pointerup', endDrag);
+  w.addEventListener('pointercancel', endDrag);
+  w.focus({ preventScroll: true });
+}
+
+// ---- 统计 ----
+function allRuns() {
+  const local = load(KEY.runs, []);
+  if (!cloudRuns) return local;
+  const byId = {}; cloudRuns.concat(local).forEach(r => { byId[r.id] = r; });
+  return Object.values(byId);
+}
+function renderStats() {
+  const runs = allRuns().filter(r => !run || r.id !== run.id || r.status !== 'open');
+  const line = (label, list) => {
+    const done = list.filter(r => r.status === 'done');
+    const ds = done.flatMap(r => r.dishes.filter(d => !d.both));
+    const avg = (arr, f) => arr.length ? arr.reduce((a, x) => a + f(x), 0) / arr.length : null;
+    const rated = (k, v) => { const rs = done.filter(r => r[k]); return rs.length ? Math.round(rs.filter(r => r[k] === v).length / rs.length * 100) + '%' : '—'; };
+    return `<tr><td>${label}</td><td>${done.length}</td><td>${list.length - done.length}</td><td>${num(avg(ds, d => d.taps))}</td><td>${num(avg(ds, d => d.ms / 1000), 0)}</td><td>${rated('wouldEat', '会')}</td><td>${rated('effort', '有点累')}</td></tr>`;
+  };
+  $('statTable').innerHTML = '<tr><th>玩法</th><th>完成</th><th>中途放弃</th><th>每道点击</th><th>每道秒数</th><th>会吃</th><th>觉得累</th></tr>' +
+    ['linear'].concat(['tags', 'duel', 'grid'].filter(m => runs.some(r => r.mode === m))).map(k => line(MODE_LABEL[k], runs.filter(r => r.mode === k))).join('');
+  const recent = runs.slice().sort((a, b) => a.startedAt < b.startedAt ? 1 : -1).slice(0, 8);
+  $('hist').innerHTML = recent.map(r => `<div><span>${esc(r.dishes.map(d => d.name).join('、') || '（没选完）')}</span><span>${r.mode === 'grid' ? '4 选 1 · ' : ''}${esc(r.meal)}${r.wouldEat ? ' · ' + esc(r.wouldEat) : ''}</span></div>`).join('');
+  $('saveState').textContent = db && canSave ? '记录会自动保存，Claude 能直接读到。' : db ? '你现在只有查看权限，记录只留在这台设备上，需要时点“复制我的记录”发给 Claude。' : '记录只留在这台设备上，需要时点“复制我的记录”发给 Claude。';
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.pick) { if (!ignoreClick) commit(+t.dataset.pick, 'tap'); }
+  else if (t.dataset.row) { if (!ignoreClick) wheelTo(+t.dataset.row); }
+  else if (t.id === 'wheelGo') onReason(P.REASONS[wheelIndex].id);
+  else if (t.dataset.meal) { mealChoice = t.dataset.meal; start(true); }
+  else if (t.dataset.startOccasion) onOccasion(t.dataset.startOccasion);
+  else if (t.dataset.untag) onUntag(t.dataset.untag);
+  else if (t.dataset.choice) { if (!ignoreClick) onAnswer(t.dataset.choice, 'tap'); }
+  else if (t.id === 'settle') onSettle();
+  else if (t.id === 'both') commitBoth('tap');
+  else if (t.id === 'none') commitNone('tap');
+  else if (t.id === 'back') { view = 'choose'; render(); }
+  else if (t.id === 'undo') undo();
+  else if (t.id === 'confirm') onConfirm();
+  else if (t.id === 'more') onMore();
+  else if (t.id === 'redo') onRedo();
+  else if (t.id === 'another') onAnother();
+  else if (t.id === 'finish') onFinish();
+  else if (t.id === 'again') start();
+  else if (t.dataset.rate) { run[t.dataset.rate] = t.dataset.v; saveRun(); render(); }
+  else if (t.dataset.flag) { ensureRun(); const k = run.flagged.indexOf(t.dataset.flag); if (k >= 0) run.flagged.splice(k, 1); else run.flagged.push(t.dataset.flag); saveRun(); render(); }
+  else if (t.id === 'copy') {
+    const text = JSON.stringify(load(KEY.runs, [])), box = $('dump'); box.value = text; box.hidden = false; box.select();
+    try { navigator.clipboard.writeText(text).then(() => { t.textContent = '已复制'; }, () => { t.textContent = '请手动复制下面的文字'; }); } catch (err) { t.textContent = '请手动复制下面的文字'; }
+  }
+  else if (t.id === 'forget') { keep(KEY.seen, {}); st.memory = {}; t.textContent = '已清除'; }
+  else if (t.id === 'forgetTaste') { prefs.forgetBefore = Date.now(); keep(KEY.prefs, prefs); start(true); } // 记录还在，只是这之前的不再拿来算口味
+});
+document.addEventListener('keydown', e => {
+  if (/TEXTAREA|INPUT/.test(e.target.tagName)) return;
+  if (view === 'ask' && ['ArrowLeft', 'ArrowRight', 'ArrowDown'].includes(e.key)) { e.preventDefault(); onAnswer($({ ArrowRight: 'askYes', ArrowLeft: 'askNo', ArrowDown: 'askAny' }[e.key]).dataset.choice, 'key'); return; }
+  if (view !== 'choose') return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') commit(set[e.key === 'ArrowRight' ? 1 : 0], 'key');
+  else if (e.key === 'ArrowUp') commitBoth('key');
+  else if (e.key === 'ArrowDown') commitNone('key');
+  else return;
+  e.preventDefault();
+});
+document.addEventListener('change', e => { if (e.target.id === 'note' && run) { run.note = e.target.value.slice(0, 500); saveRun(); } });
+
+start(); renderStats();
+
+// 能保存到共享记录就保存，不能也不影响使用
+(async () => {
+  const use = async n => { try { return window.claude && window.claude.use ? await window.claude.use(n) : null; } catch (e) { return null; } };
+  const [dbNs, userNs] = await Promise.all([use('db'), use('user')]);
+  if (!dbNs) return;
+  db = dbNs;
+  if (userNs) { try { viewer = await userNs.id(); const can = await userNs.can('data.write'); canSave = can !== false; } catch (e) { canSave = true; } } else canSave = true;
+  renderStats();
+  try {
+    db.collection('runs').orderBy('startedAt', 'desc').limit(500).onSnapshot(s => { cloudRuns = s.docs.map(d => d.data()); renderStats(); }, () => { cloudRuns = null; renderStats(); });
+  } catch (e) {}
+})();
+</script>

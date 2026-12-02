@@ -120,6 +120,19 @@ test('current menu sharing includes only selected dishes for both roles',async()
   assert.ok(texts.includes('青椒炒肉'));assert.ok(!texts.includes('番茄炒蛋'));assert.match(ui.w.document.querySelector('#sheet-title').textContent,/分享本餐菜单/);ui.dom.window.close();
 });
 
+test('the chef marks a dish 外面买 before locking, and it adds no food to prepare',()=>{
+  const ui=setup();ui.click('nav','page','recipes');ui.click('pick','id','demo-pepper');ui.click('pick','id','demo-tomato');ui.click('nav','page','meal');
+  assert.match(ui.w.document.getElementById('screen').textContent,/猪肉/);
+  ui.w.document.querySelector('[data-action="buy"][data-id="demo-pepper"][data-buy="true"]').click();
+  assert.equal(ui.saved().state.meal.selections.find(row=>row.recipeId==='demo-pepper').buy,true);
+  assert.doesNotMatch(ui.w.document.getElementById('screen').textContent,/猪肉/,'its ingredients leave the needs');
+  ui.click('role','role','foodie');ui.click('nav','page','meal');assert.ok(!ui.find('buy'),'only the chef marks it');assert.match(ui.w.document.getElementById('screen').textContent,/外面买 · 本餐份数/);
+  ui.click('role','role','chef');ui.click('nav','page','meal');ui.click('lock');
+  assert.ok(!ui.find('buy'),'locked: back to choosing to change it');assert.match(ui.w.document.getElementById('screen').textContent,/外面买 · 1 份/);
+  assert.ok(!ui.saved().state.meal.needs.some(need=>need.name==='猪肉'));
+  ui.dom.window.close();
+});
+
 test('prominent cancel action still requires confirmation and releases reserved stock',()=>{
   const ui=setup();ui.click('nav','page','recipes');ui.click('pick','id','demo-pepper');ui.click('nav','page','meal');ui.click('lock');
   const need=JSON.stringify(['猪肉','克']);ui.click('prepare','id',need);ui.submit({quantity:300});
@@ -130,7 +143,7 @@ test('prominent cancel action still requires confirmation and releases reserved 
 });
 test('full menu lock, 500g right record and cooking completion preserve 700g',()=>{
   const ui=setup();ui.click('nav','page','recipes');ui.click('pick','id','demo-pepper');ui.click('nav','page','meal');ui.click('lock');
-  ui.click('role','role','foodie');ui.click('nav','page','recipes');assert.equal(ui.find('pick','id','demo-pepper').getAttribute('aria-disabled'),'true');assert.match(ui.w.document.body.textContent,/本餐菜单已固定/);
+  ui.click('role','role','foodie');ui.click('nav','page','recipes');ui.click('pick-mode','mode','list');assert.equal(ui.find('pick','id','demo-pepper').getAttribute('aria-disabled'),'true');assert.match(ui.w.document.body.textContent,/本餐菜单已固定/);
   ui.click('role','role','chef');ui.click('nav','page','meal');const need=JSON.stringify(['猪肉','克']);ui.click('prepare','id',need); // first matching button is left
   ui.click('close');const right=[...ui.w.document.querySelectorAll('[data-action="prepare"]')].find(element=>element.dataset.id===need&&element.dataset.type==='right');right.click();ui.submit({quantity:500,unit:'克'});
   assert.equal(ui.saved().state.stocks.find(row=>row.id==='pork').quantity,1000);assert.match(ui.w.document.body.textContent,/已经备好了/);
@@ -143,7 +156,7 @@ test('locked menu explains blocked picks for both roles without changing the mea
   let timeout;ui.w.setTimeout=(callback,duration)=>{timeout={callback,duration};return 1;};
   const mealBefore=JSON.stringify(ui.saved().state.meal),stocksBefore=JSON.stringify(ui.saved().state.stocks);
   for(const role of ['chef','foodie']) {
-    ui.click('role','role',role);ui.click('nav','page','recipes');
+    ui.click('role','role',role);ui.click('nav','page','recipes');if(role==='foodie')ui.click('pick-mode','mode','list');
     for(const id of ['demo-pepper','demo-tomato']) {
       const pick=ui.find('pick','id',id);assert.equal(pick.disabled,false);assert.equal(pick.getAttribute('aria-disabled'),'true');
       ui.click('pick','id',id);assert.equal(ui.w.document.getElementById('toast').hidden,false);assert.equal(ui.w.document.getElementById('toast').textContent,'本餐菜单已固定，暂无法点菜');

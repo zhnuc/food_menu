@@ -7,7 +7,7 @@ import { openRecipe } from './recipes.js';
 
 export function mealModel() {
   const status=state.meal.status,draft=status==='draft',chef=state.role==='chef';
-  const dishes=(draft?C.draftDishes(state):state.meal.dishes).map(dish=>{const cover=coverUrl(dish);return {id:dish.id,name:dish.name,cover,illustration:cover.startsWith('/assets/dishes/'),servings:fmt(dish.targetServings)};});
+  const dishes=(draft?C.draftDishes(state):state.meal.dishes).map(dish=>{const cover=coverUrl(dish);return {id:dish.id,name:dish.name,cover,illustration:cover.startsWith('/assets/dishes/'),servings:fmt(dish.targetServings),buy:Boolean(dish.buy)};});
   const vm={status,chef,label:{draft:'选菜中',locked:'准备中',cooking:'烹饪中',done:'已完成',cancelled:'已取消'}[status],step:['draft','locked','cooking','done'].indexOf(status),empty:draft && !dishes.length,dishes};
   if(draft)vm.needs=C.needsFor(C.draftDishes(state)).filter(need=>!C.water(need)).map(need=>({id:need.id,label:`${need.name} ${quantityLabel(need)}`,staple:C.staple(state,need)}));
   if(status==='locked') {
@@ -71,6 +71,8 @@ export const actions={
   'meal-recipe'(d) {openRecipe(state.meal.dishes.find(row=>row.id===d.id),true);},
   pick(d) {return after(mutate('meal.pick',{recipeId:d.id,selected:!state.meal.selections.some(row=>row.recipeId===d.id)},()=>C.toggleDish(state,d.id)),()=>{if(sheetOpen())closeSheet();});},
   servings(d) {const row=state.meal.selections.find(row=>row.recipeId===d.id),servings=Math.max(0.5,row.servings+Number(d.delta));return mutate('meal.servings',{recipeId:d.id,servings},()=>C.setServings(state,d.id,servings));},
+  // 外面买 dishes need no food from the kitchen; only the chef marks them, before locking.
+  buy(d) {const buy=d.buy==='true';return mutate('meal.buy',{recipeId:d.id,buy},()=>C.setBuy(state,d.id,buy));},
   lock() {return mutate('meal.lock',{},()=>C.lock(state));},
   prepare(d) {openPrepare(d.id,d.type);},
   declare(d) {return after(mutate('meal.declare',{needId:d.id},()=>C.declare(state,d.id)),()=>{closeSheet();markFresh(d.id);});},

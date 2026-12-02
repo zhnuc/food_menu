@@ -1,0 +1,117 @@
+# key|菜名（cat- 开头的是通用类别图，没有专属图的菜用它）|画面描述
+d001|宫保鸡丁|a white plate of kung pao chicken: diced chicken, roasted peanuts, dried red chilies, scallion pieces in glossy brown sauce
+d002|鱼香肉丝|a white plate of shredded pork with wood ear strips and carrot strips in glossy reddish-brown sauce
+d003|麻婆豆腐|a shallow bowl of mapo tofu: soft white tofu cubes in bright red chili oil sauce, minced beef, green scallion bits
+d004|回锅肉|a white plate of twice-cooked pork: curled pork belly slices with green garlic leaves and red chili bean sauce
+d005|水煮牛肉|a large bowl of Sichuan boiled beef: beef slices in red chili oil soup topped with dried chilies and green scallion
+d006|水煮鱼|a large bowl of Sichuan boiled fish: white fish fillets in red chili oil topped with many dried red chilies
+d007|辣子鸡|a white plate piled with crispy fried chicken pieces buried among many dried red chilies
+d008|干煸四季豆|a white plate of dry-fried wrinkled green beans with a little minced pork and chili
+d009|鱼香茄子|a white plate of purple eggplant strips in glossy reddish-brown sauce with scallion bits
+d010|酸辣土豆丝|a white plate of thin shredded potato stir-fry with red and green chili strips
+d011|担担面|a small bowl of dandan noodles: noodles with minced pork, red chili oil, chopped peanuts and green vegetable
+d012|麻辣烫|a big bowl of malatang: assorted vegetables, tofu skin, meatballs and noodles in red spicy broth
+d013|火锅|a round divided hotpot with red spicy broth on one side and pale broth on the other, chilies floating, a plate of sliced beef beside it
+d014|麻辣香锅|a metal wok-style bowl of spicy dry pot: shrimp, lotus root slices, potato slices, meat and dried chilies
+d015|酸菜鱼|a large bowl of pickled cabbage fish soup: white fish slices, yellow-green pickled greens, pale golden broth, a few red chilies
+d016|烤鱼|a rectangular metal tray with a whole grilled fish covered in red chilies, scallion and vegetables
+d017|农家小炒肉|a white plate of Hunan stir-fried pork slices with green and red long chili peppers
+d018|小炒黄牛肉|a white plate of stir-fried thin beef slices with red and green chili rings, celery and cilantro
+d019|剁椒鱼头|a large oval plate with a steamed fish head covered in chopped red chilies and green scallion
+d020|手撕包菜|a white plate of torn cabbage leaves stir-fried with a few dried red chilies
+d021|白切鸡|a white plate of sliced poached white chicken with pale skin, with a small dish of ginger-scallion sauce
+d022|清蒸鲈鱼|a long white plate with a whole steamed sea bass topped with shredded scallion and ginger in light soy sauce
+d023|白灼虾|a white plate of whole boiled pink shrimp with a small dipping sauce dish
+d024|干炒牛河|a white plate of stir-fried flat wide rice noodles with beef slices, bean sprouts and scallion, dark soy brown
+d025|莲藕排骨汤|a bowl of clear pork rib soup with round lotus root slices with holes
+d026|糖醋排骨|a white plate of glossy reddish-brown sweet and sour pork ribs sprinkled with white sesame
+d027|红烧肉|a white bowl of glossy dark red braised pork belly cubes with a sprig of scallion
+d028|红烧狮子头|a bowl with two large braised pork meatballs in brown gravy with a few green bok choy leaves
+d029|葱油拌面|a bowl of scallion oil noodles: glossy brown noodles topped with crispy fried scallions
+d030|扬州炒饭|a white plate of Yangzhou fried rice: golden rice with peas, carrot dice, ham dice, egg and small shrimp
+d031|黄焖鸡米饭|a clay pot of braised chicken with potatoes, green peppers and mushrooms in brown sauce, with a bowl of white rice beside it
+d032|糖醋里脊|a white plate of crispy fried pork strips coated in shiny orange-red sweet and sour sauce with sesame
+d033|锅包肉|a white plate of large flat crispy golden pork slices in light sweet and sour glaze with carrot and scallion shreds
+d034|地三鲜|a white plate of fried potato chunks, purple eggplant chunks and green pepper pieces in brown sauce
+d035|小鸡炖蘑菇|a big bowl of braised chicken pieces with brown wild mushrooms and glass noodles
+d036|猪肉炖粉条|a big bowl of braised pork with thick translucent sweet potato noodles and napa cabbage in brown broth
+d037|京酱肉丝|a plate of shredded pork in dark sweet bean sauce on a bed of white scallion shreds, with thin tofu skin wrappers
+d038|北京烤鸭|a plate of sliced roast duck with shiny red-brown crispy skin, with thin pancakes, scallion and cucumber strips
+d039|炸酱面|a bowl of zhajiang noodles: thick white noodles with dark brown bean sauce and pork, cucumber strips and bean sprouts
+d040|涮羊肉|a copper chimney hotpot with clear broth, plates of thin rolled lamb slices and a small sesame sauce dish
+d041|大盘鸡|a large plate of big plate chicken: chicken chunks, potato chunks and green peppers in red-brown sauce over wide noodles
+d042|肉夹馍|a roujiamo: a round golden flatbread bun split and stuffed with chopped braised pork
+d043|凉皮|a bowl of cold liangpi: wide translucent noodles with cucumber strips, gluten cubes and red chili oil
+d044|兰州牛肉面|a bowl of Lanzhou beef noodles: clear broth, thin noodles, beef slices, white radish slices, red chili oil, green cilantro
+d045|羊肉串|five lamb skewers on sticks, brown grilled meat sprinkled with cumin and chili flakes
+d046|热干面|a bowl of hot dry noodles: yellow noodles coated with brown sesame paste, with pickled bits and scallion
+d047|螺蛳粉|a bowl of luosifen: rice noodles in red oily broth with peanuts, fried tofu skin, pickled bamboo and green vegetables
+d048|卤肉饭|a bowl of white rice topped with dark glossy braised minced pork, half a braised egg and a little pickled greens
+d049|土豆烧牛肉|a bowl of braised beef chunks with potato chunks and carrot in thick brown sauce
+d050|红烧排骨|a white plate of glossy dark brown braised pork ribs with scallion
+d051|红烧鱼|a long plate with a whole braised fish in dark soy sauce with scallion and ginger shreds on top
+d052|可乐鸡翅|a white plate of glossy dark caramel-brown braised chicken wings sprinkled with sesame
+d053|青椒土豆丝|a white plate of shredded potato stir-fried with shredded green pepper
+d054|醋溜白菜|a white plate of stir-fried napa cabbage pieces in a light vinegar sauce with a few red chili bits
+d055|木须肉|a white plate of moo shu pork: pork slices, yellow scrambled egg, black wood ear and cucumber slices
+d056|蒸水蛋|a small bowl of smooth pale yellow steamed egg custard with a drizzle of soy sauce and scallion bits
+d057|韭菜炒蛋|a white plate of yellow scrambled egg with green garlic chives
+d058|冬瓜排骨汤|a bowl of clear pork rib soup with translucent winter melon chunks and scallion
+d059|紫菜蛋花汤|a bowl of light soup with dark purple seaweed and wispy egg ribbons with scallion bits
+d060|酸辣汤|a bowl of thick brown hot and sour soup with tofu strips, wood ear, egg ribbons and cilantro
+d061|蛋炒饭|a white plate of golden egg fried rice with green scallion bits
+d062|咖喱鸡肉饭|a plate of white rice with yellow chicken curry, potato and carrot chunks
+d063|番茄牛腩|a bowl of braised beef brisket chunks in red tomato sauce with tomato pieces
+d064|西红柿鸡蛋面|a bowl of noodles in tomato broth topped with red tomato pieces and yellow egg and scallion
+d065|家常豆腐|a white plate of pan-fried golden tofu slices with green pepper, wood ear and brown sauce
+d066|皮蛋豆腐|a plate of cold white silken tofu topped with dark century egg pieces, soy sauce and scallion
+d067|拍黄瓜|a small plate of smashed cucumber pieces with garlic bits and a little red chili oil
+d068|凉拌木耳|a small plate of cold black wood ear mushrooms with red chili bits, cilantro and garlic
+d069|油焖茄子|a white plate of soft glossy braised purple eggplant strips in brown sauce with garlic
+d070|土豆炖鸡|a bowl of braised chicken pieces with potato chunks in brown gravy
+d071|猪肉白菜水饺|a plate of white boiled pork and cabbage dumplings with a small dish of dark vinegar
+d072|韭菜盒子|two golden pan-fried half-moon chive pockets, one cut open showing green chives and egg inside
+d073|蔬菜沙拉|a bowl of fresh green salad with lettuce, cherry tomatoes, cucumber slices and corn
+d074|寿司|a wooden board with assorted sushi pieces: salmon nigiri, shrimp nigiri and seaweed maki rolls
+d075|日式拉面|a bowl of Japanese ramen: milky broth, noodles, chashu pork slices, half a soft egg, nori and scallion
+d076|牛排|a plate with a seared brown steak, grill marks, a few broccoli pieces and fries
+d077|披萨|a round pizza with melted cheese, pepperoni and green basil, one slice slightly pulled out
+d078|汉堡|a hamburger with sesame bun, beef patty, cheese, lettuce and tomato
+d079|肉酱意面|a plate of spaghetti with red meat sauce and a little grated cheese
+d080|石锅拌饭|a dark stone bowl of bibimbap: rice topped with colorful vegetables, beef, a fried egg and red gochujang
+d081|韩式炸鸡|a plate of Korean fried chicken pieces coated in shiny red spicy glaze with sesame
+d082|豆浆油条|a bowl of white soy milk with two long golden fried dough sticks beside it
+d083|煎饼果子|a folded Chinese crepe jianbing with egg, crispy cracker, lettuce and brown sauce, in a paper wrapper
+d084|肉包子|two white fluffy steamed pork buns with pleated tops in a bamboo steamer
+d085|小笼包|a bamboo steamer with several small soup dumplings with fine pleats and a small dish of vinegar with ginger
+d086|皮蛋瘦肉粥|a bowl of white rice porridge with dark century egg pieces, pork shreds and scallion
+d087|鸡蛋灌饼|a golden flatbread with egg inside folded with lettuce and brown sauce
+d088|手抓饼|a flaky golden layered pancake with a fried egg, lettuce and sauce, half wrapped in paper
+d089|小米粥|a bowl of smooth golden yellow millet porridge
+d090|茶叶蛋|two brown marbled tea eggs, one peeled showing the marble pattern, in a small bowl
+d091|豆腐脑|a bowl of soft white tofu pudding with brown savory sauce, wood ear and scallion
+d092|肠粉|a plate of smooth white rice noodle rolls with shrimp inside and light brown soy sauce
+d093|鲜肉馄饨|a bowl of pork wontons in clear broth with seaweed, tiny dried shrimp and scallion
+d094|三明治|a sandwich cut in triangle halves with egg, ham, lettuce and tomato layers
+d095|烧麦|a bamboo steamer with several open-top shumai dumplings with yellow wrappers and glutinous rice filling
+d096|烧烤拼盘|a metal tray with mixed barbecue skewers: meat, corn, mushrooms, sprinkled with chili and cumin
+d097|麻辣小龙虾|a big bowl of red spicy crayfish piled high with chilies and scallion
+d098|炸鸡|a paper bucket of golden crispy fried chicken pieces
+d099|烤冷面|a griddled cold noodle sheet folded with egg, sausage, onion and brown sweet sauce, on a paper tray
+d100|炸串|a paper tray of assorted deep-fried skewers with chili powder and sauce
+d101|关东煮|a paper cup of oden with fish cakes, radish, tofu and skewers in clear broth
+d102|泡面加蛋|a bowl of instant noodles with a fried egg, a few green leaves and a slice of ham
+d103|卤味拼盘|a plate of assorted brown braised snacks: duck neck pieces, tofu, lotus root slices and quail eggs
+d104|烤生蚝|a metal tray of grilled oysters in shells topped with garlic and scallion
+cat-stirfry|炒菜|a white plate of generic home-style stir-fried vegetables and meat slices
+cat-veg|素菜|a white plate of simple stir-fried green leafy vegetables with garlic
+cat-braise|炖菜|a bowl of generic dark brown braised meat chunks in thick sauce
+cat-soup|汤|a bowl of clear light home-style soup with vegetables and scallion
+cat-noodle|面|a bowl of generic noodles in broth with a few green vegetables
+cat-rice|饭|a plate of generic rice meal with a portion of topping and vegetables
+cat-cold|凉菜|a small plate of generic cold dressed vegetables with sesame and chili
+cat-fried|炸煎|a plate of generic golden crispy fried food pieces
+cat-steam|蒸菜|a bamboo steamer with a generic steamed dish inside and light steam
+cat-seafood|海鲜|a plate of generic seafood: shrimp and shellfish with scallion
+cat-breakfast|早点|a small tray with a steamed bun, a small bowl of porridge and a boiled egg
+cat-skewer|烧烤|three generic grilled skewers on a metal tray

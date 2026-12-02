@@ -10,6 +10,7 @@ import base64
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+import recipe_tags
 
 
 class KitchenError(ValueError):
@@ -136,7 +137,7 @@ def ready(state, need):
 def needs_for(dishes):
     needs = {}
     for dish in dishes:
-        for ingredient in dish['ingredients']:
+        for ingredient in [] if dish.get('buy') else dish['ingredients']:
             name = food_name(ingredient['name'])
             unit = ingredient.get('unit', '')
             quantity = ingredient.get('quantity')
@@ -200,6 +201,18 @@ def recipe(value):
     # A dish tried for one meal without being saved to the recipe book.
     if 'trial' in card and not isinstance(card['trial'], bool):
         raise KitchenError('菜谱格式不正确')
+    # A library dish keeps its illustration (an app asset) and how many it feeds.
+    if 'art' in card and not (isinstance(card['art'], str) and re.fullmatch(r'/assets/dishes/(?:guess/[a-z0-9-]+\.webp|v1/256/[a-z-]+\.png)', card['art'])):
+        raise KitchenError('菜谱格式不正确')
+    if 'peopleNote' in card:
+        card['peopleNote'] = text(card['peopleNote'], '份量说明', 40)
+    # Tags for 今天吃什么 (recipe_tags.py); never shown, only used to rank.
+    if 'tags' in card:
+        try:
+            card['tags'] = recipe_tags.check(card['tags'])
+        except recipe_tags.TagError:
+            # Tags from an older tag tree must never block saving the kitchen.
+            card.pop('tags')
     refs = card.get('evidenceIds', [])
     if not isinstance(refs, list) or any(not isinstance(ref, str) for ref in refs):
         raise KitchenError('来源证据编号不正确')
@@ -237,6 +250,8 @@ def validate_bundle(bundle):
         for dish in meal['dishes']:
             recipe(dish)
             number(dish.get('targetServings'), True)
+            if dish.get('buy', True) is not True:
+                raise KitchenError('已确认菜单格式不正确')
         if needs_for(meal['dishes']) != [{**n, 'declared': False} for n in meal['needs']]:
             raise KitchenError('食材需求与已确认菜单不一致')
     if meal['status'] == 'done' and not any(r.get('mealId') == meal['id'] for r in state['records']):
@@ -245,6 +260,8 @@ def validate_bundle(bundle):
         if not isinstance(selection, dict):
             raise KitchenError('菜谱选择不正确')
         number(selection.get('servings'), True)
+        if selection.get('buy', True) is not True:
+            raise KitchenError('菜谱选择不正确')
         if meal['status'] == 'draft':
             find(cards, selection.get('recipeId'), '已选菜谱')
     for stock in stocks.values():
@@ -294,7 +311,7 @@ def apply(bundle, kind, payload, role, meal_id):
         raise KitchenError('请选择有效角色')
     if kind.startswith('meal.') and meal_id != meal['id']:
         raise KitchenError('当前餐次已变化，请刷新后重试', 409)
-    if role != 'chef' and kind not in ('meal.pick', 'meal.select', 'meal.servings', 'meal.shop', 'record.photo'):
+    if role != 'chef' and kind not in ('meal.pick', 'meal.select', 'meal.servings', 'meal.try', 'meal.shop', 'record.photo', 'recipe.tags', 'recipe.keep'):
         raise KitchenError('请切换到主厨来操作', 403)
 
     def phase(expected):
@@ -322,11 +339,37 @@ def apply(bundle, kind, payload, role, meal_id):
                     meal['selections'].append({'recipeId': identity, 'servings': card['servings']})
                 elif not selected and old:
                     meal['selections'].remove(old)
+    elif kind == 'meal.try':
+        # A dish tried for this meal only (a library dish from 今天吃什么): either
+        # role may add it as a trial card; it never replaces a card in the book.
+        phase('draft')
+        card = recipe(payload.get('recipe'))
+        if card.get('trial') is not True:
+            raise KitchenError('菜谱格式不正确')
+        old = next((r for r in recipes if r['id'] == card['id']), None)
+        if old is None:
+            add_evidence(bundle, payload, card)
+            recipes.insert(0, card)
+            old = card
+        if not any(r['recipeId'] == old['id'] for r in meal['selections']):
+            meal['selections'].append({'recipeId': old['id'], 'servings': old['servings']})
+    elif kind == 'meal.buy':
+        # 外面买: only the chef decides, and only before the menu is locked.
+        phase('draft')
+        row = next((r for r in meal['selections'] if r['recipeId'] == payload.get('recipeId')), None)
+        if not row:
+            raise KitchenError('先选这道菜')
+        if not isinstance(payload.get('buy'), bool):
+            raise KitchenError('请选择自己做还是外面买')
+        if payload['buy']:
+            row['buy'] = True
+        else:
+            row.pop('buy', None)
     elif kind == 'meal.lock':
         phase('draft')
         if not meal['selections']:
             raise KitchenError('先选一道想吃的菜')
-        meal['dishes'] = [{**copy.deepcopy(find(recipes, r['recipeId'], '已选菜谱')), 'targetServings': r['servings']} for r in meal['selections']]
+        meal['dishes'] = [{**copy.deepcopy(find(recipes, r['recipeId'], '已选菜谱')), 'targetServings': r['servings'], **({'buy': True} if r.get('buy') else {})} for r in meal['selections']]
         meal['needs'] = needs_for(meal['dishes'])
         meal['status'] = 'locked'
     elif kind == 'meal.prepare':
@@ -540,24 +583,49 @@ def apply(bundle, kind, payload, role, meal_id):
             return space
     elif kind == 'recipe.upsert':
         card = recipe(payload.get('recipe'))
-        evidence = bundle['recipeData'].setdefault('evidence', {})
-        incoming = payload.get('evidence', {})
-        if not isinstance(incoming, dict):
-            raise KitchenError('来源证据格式不正确')
-        for identity, row in incoming.items():
-            if not isinstance(row, dict) or row.get('id') != identity or not isinstance(row.get('kind'), str) or not isinstance(row.get('text'), str):
-                raise KitchenError('来源证据格式不正确')
-            if identity in evidence and evidence[identity] != row:
-                raise KitchenError('来源证据编号冲突')
-            evidence[identity] = row
-        if any(identity not in evidence for identity in card['evidenceIds']):
-            raise KitchenError('菜谱缺少来源证据')
+        add_evidence(bundle, payload, card)
         old = next((r for r in recipes if r['id'] == card['id']), None)
         if old is not None:
+            # A renamed or rewritten dish is tagged again.
+            content = lambda r: (r['name'], [i['name'] for i in r['ingredients']], r['steps'])
+            if content(old) != content(card):
+                card.pop('tags', None)
             recipes[recipes.index(old)] = card
         else:
             recipes.insert(0, card)
         return card
+    elif kind == 'recipe.keep':
+        # 从推荐菜里挑: both roles may add library dishes, unchanged; all or none.
+        cards = payload.get('recipes')
+        if not isinstance(cards, list) or not 0 < len(cards) <= 50:
+            raise KitchenError('一次最多收 50 道菜')
+        for value in cards:
+            card = recipe(value)
+            old = next((r for r in recipes if r['id'] == card['id']), None)
+            if old is not None:
+                # Already tried in a meal: it keeps its card and stops being a trial.
+                if card['id'] not in recipe_tags.LIBRARY:
+                    raise KitchenError('只能收推荐菜库里的菜')
+                old.pop('trial', None)
+                if old.get('tag') == '新菜':
+                    old.pop('tag')
+                continue
+            card.pop('trial', None)
+            if not recipe_tags.from_library(card):
+                raise KitchenError('只能收推荐菜库里的菜')
+            add_evidence(bundle, payload, card)
+            recipes.insert(0, card)
+    elif kind == 'recipe.tags':
+        # Anyone in the family may store tags: the foodie's 今天吃什么 needs them.
+        tags = payload.get('tags')
+        if not isinstance(tags, dict) or not 0 < len(tags) <= 50:
+            raise KitchenError('菜谱标签格式不正确')
+        for identity, value in tags.items():
+            card = find(recipes, identity, '这道菜谱')
+            try:
+                card['tags'] = recipe_tags.check(value)
+            except recipe_tags.TagError as exc:
+                raise KitchenError(str(exc))
     elif kind == 'record.photo':
         record = find(state['records'], payload.get('recordId'), '本餐记录')
         record['photo'] = image(payload.get('photo'), 3_000_000)
@@ -565,6 +633,21 @@ def apply(bundle, kind, payload, role, meal_id):
     else:
         raise KitchenError('不支持的家庭操作')
     return None
+
+
+def add_evidence(bundle, payload, card):
+    evidence = bundle['recipeData'].setdefault('evidence', {})
+    incoming = payload.get('evidence', {})
+    if not isinstance(incoming, dict):
+        raise KitchenError('来源证据格式不正确')
+    for identity, row in incoming.items():
+        if not isinstance(row, dict) or row.get('id') != identity or not isinstance(row.get('kind'), str) or not isinstance(row.get('text'), str):
+            raise KitchenError('来源证据格式不正确')
+        if identity in evidence and evidence[identity] != row:
+            raise KitchenError('来源证据编号冲突')
+        evidence[identity] = row
+    if any(identity not in evidence for identity in card['evidenceIds']):
+        raise KitchenError('菜谱缺少来源证据')
 
 
 def position(state, payload):

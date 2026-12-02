@@ -12,7 +12,9 @@ export const iconOf=row=>IngredientIcons.valid(row?.iconId)?row.iconId:'category
 export const safeCover=value=>typeof value==='string' && (window.PrivateAssets?.valid(value) || value.length<=2000000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(value))?value:'';
 export const safeAsset=value=>/^\/media\/[a-f0-9]{24}\/(?:frame-\d+\.jpg|image-\d+\.(?:jpg|png|webp))$/.test(value || '') ? value : '';
 export const safeLink=value=>/^https?:\/\//i.test(value || '') ? value : '';
-export const coverUrl=card=>safeCover(card.coverImage) || store.resolve(card).map(row=>safeAsset(row.asset)).find(Boolean) || `/assets/dishes/v1/256/${({'demo-pepper':'pepper-pork','demo-tomato':'tomato-egg','demo-broccoli':'garlic-broccoli'})[card.id] || 'default-dish'}.png`;
+// Library dishes carry their own illustration (a fixed app asset path).
+export const safeArt=value=>/^\/assets\/dishes\/(?:guess\/[a-z0-9-]+\.webp|v1\/256\/[a-z-]+\.png)$/.test(value || '') ? value : '';
+export const coverUrl=card=>safeCover(card.coverImage) || store.resolve(card).map(row=>safeAsset(row.asset)).find(Boolean) || safeArt(card.art) || `/assets/dishes/v1/256/${({'demo-pepper':'pepper-pork','demo-tomato':'tomato-egg','demo-broccoli':'garlic-broccoli'})[card.id] || 'default-dish'}.png`;
 
 export function location(stock) {const space=state.spaces.find(row=>row.id===stock.space);return space ? `${space.name} · ${space.zones[stock.zone] || '未分区'}` : '未分配位置';}
 export function locationChoices() {return [...state.spaces.flatMap(space=>space.zones.map((zone,i)=>[space.id+':'+i,space.name+' · '+zone])),['unplaced','暂不分配位置']];}

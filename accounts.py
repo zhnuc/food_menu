@@ -48,6 +48,8 @@ class Accounts:
             file_storage.initialize(db)
             from job_service import initialize as initialize_jobs
             initialize_jobs(db)
+            from pick_store import initialize as initialize_picks
+            initialize_picks(db)
             db.execute('BEGIN IMMEDIATE')
             for row in db.execute('SELECT id,snapshot FROM households').fetchall():
                 if not kitchen_storage.exists(db, row['id']):

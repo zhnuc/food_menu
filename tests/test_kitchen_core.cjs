@@ -178,3 +178,14 @@ test('a staple counted in another unit counts as there while some is left',()=>{
   assert.ok(C.staple(state,soy));assert.equal(C.stapleStatus(state,soy),'full');assert.ok(C.ready(state,soy));
   C.reduceStock(state,state.stocks.find(row=>row.name==='生抽').id,500);assert.equal(C.stapleStatus(state,soy),'missing');
 });
+
+test('外面买 dishes are fixed with the menu but need nothing from the kitchen',()=>{
+  const state=C.seed();C.toggleDish(state,'demo-pepper');C.toggleDish(state,'demo-tomato');
+  assert.throws(()=>C.setBuy(state,'demo-pepper','yes'),/自己做还是外面买/);
+  state.role='foodie';assert.throws(()=>C.setBuy(state,'demo-pepper',true),/主厨/);state.role='chef';
+  C.setBuy(state,'demo-pepper',true);C.lock(state);
+  assert.equal(state.meal.dishes.find(d=>d.id==='demo-pepper').buy,true);
+  assert.ok(!state.meal.needs.some(need=>need.recipes.includes('青椒炒肉')));
+  assert.throws(()=>C.setBuy(state,'demo-pepper',false),/菜单/);
+  C.unlock(state);C.setBuy(state,'demo-pepper',false);assert.ok(!('buy' in state.meal.selections[0]));
+});

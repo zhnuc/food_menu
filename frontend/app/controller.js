@@ -10,6 +10,7 @@ import * as kitchen from './kitchen.js';
 import * as recipes from './recipes.js';
 import * as meal from './meal.js';
 import * as records from './records.js';
+import * as pick from './pick.js';
 
 // Guest kitchen from this device, migrating older recipe storage and portions.
 function loadLocal() {
@@ -33,13 +34,16 @@ function syncNote() {
   return A.offline?{text:'当前离线 · 正在查看本机留档。',action:'reconnect',label:'重新连接'}:A.syncing?{text:'正在保存到家庭…'}:{text:'上次修改尚未确认。',action:'retry-sync',label:'重试同步'};
 }
 const pages={kitchen:kitchen.kitchenModel,recipes:recipes.recipesModel,meal:meal.mealModel,mine:records.mineModel};
+// The foodie's 点菜 page opens on 今天吃什么; a button switches to the recipe list.
+const viewOf=page=>page==='recipes'&&pick.pickMode()?'pick':page;
 function renderPage() {
   if(state.role==='foodie' && state.page==='kitchen') state.page='recipes';
   window.KonstaUI.roles(state.role,account.avatarModel(A.user));
   const tabs=[...(state.role==='chef'?[['kitchen','厨房','kitchen']]:[]),['recipes',state.role==='chef'?'菜谱':'点菜',state.role==='chef'?'recipes':'order'],['meal','这一餐','meal'],['mine','我的','mine']];
   window.KonstaUI.navigation(tabs.map(([page,label,graphic])=>`<button data-action="nav" data-page="${page}" class="${state.page===page?'active':''}" ${state.page===page?'aria-current="page"':''}><img class="navigation-image" src="/assets/navigation/v1/128/${graphic}.png" width="32" height="32" alt=""><span>${label}</span>${page==='meal'&&state.meal.selections.length?`<b class="nav-count">${state.meal.selections.length}</b>`:''}</button>`).join(''));
   const page=pages[state.page]?state.page:'kitchen';
-  window.KonstaUI.view('screen',page,pages[page](),page,syncNote());
+  const name=viewOf(page);
+  window.KonstaUI.view('screen',name,name==='pick'?pick.pickModel():pages[page](),name,syncNote());
 }
 
 const shellActions={
@@ -56,17 +60,18 @@ function merge(...maps) {
   for(const map of maps)for(const [name,handler] of Object.entries(map)) {if(merged[name])throw Error('重复的操作：'+name);merged[name]=handler;}
   return merged;
 }
-const actions=merge(shellActions,controls.actions,account.actions,generation.actions,kitchen.actions,recipes.actions,meal.actions,records.actions);
+const actions=merge(shellActions,controls.actions,account.actions,generation.actions,kitchen.actions,recipes.actions,meal.actions,records.actions,pick.actions);
 const forms=merge(generation.forms,kitchen.forms,recipes.forms,meal.forms);
 // Reading and navigating stay available while a household change is saving.
 const whileSyncing=['nav','role','space','close','recipe','stock','zone-stocks','settings','family','copy-invite'];
 
 function installDispatch() {
   document.addEventListener('click',async event=>{
-    const target=event.target.closest('[data-action]');if(!target || target.disabled || Date.now()-meal.lastSwipe<250) return;
+    const target=event.target.closest('[data-action]');if(!target || target.disabled || Date.now()-Math.max(meal.lastSwipe,pick.lastSwipe)<250) return;
     const d=target.dataset,handler=actions[d.action];if(!handler)return;
     if(!A.ready){toast('正在检查登录状态，请稍等');return;}
-    if(A.syncing && !whileSyncing.includes(d.action)){toast('正在保存到家庭，请稍等');return;}
+    // 今天吃什么 only touches the household when a dish is added.
+    if(A.syncing && !whileSyncing.includes(d.action) && !(d.action.startsWith('pick-') && d.action!=='pick-add')){toast('正在保存到家庭，请稍等');return;}
     if(state.meal.status!=='draft' && ['pick','random'].includes(d.action)){toast('本餐菜单已固定，暂无法点菜',null,2400);return;}
     // Handlers run synchronously up to their first await, so guest changes show at once.
     try {const result=handler(d,target,event);if(result?.then)await result;}
@@ -87,7 +92,7 @@ export function start() {
   setRenderer(renderPage);
   // Order matters: open lists close before an action runs.
   installSheet();controls.installControls();installDispatch();
-  account.installAccount();generation.installGeneration();kitchen.installKitchen();recipes.installRecipes();meal.installMeal();records.installRecords();
+  account.installAccount();generation.installGeneration();kitchen.installKitchen();recipes.installRecipes();meal.installMeal();records.installRecords();pick.installPick();
   // Another tab changed the guest kitchen.
   window.addEventListener('storage',event=>{if(A.user || event.key!==KEY || !event.newValue)return;try{const saved=JSON.parse(event.newValue);setStore(RecipeData.createStore(saved.recipeData));setState({...saved.state,recipes:store.recipes});render();}catch{toast('本机页面同步失败，请刷新后核对');}});
   let viewAccountId=null;
@@ -101,7 +106,7 @@ export function start() {
       persist();
     },
     guest() {
-      closeSheet();viewAccountId=null;kitchen.forgetKitchenView();recipes.forgetRecipesView();account.forgetProfile();generation.forgetJobs();
+      closeSheet();viewAccountId=null;kitchen.forgetKitchenView();recipes.forgetRecipesView();pick.forgetPickView();account.forgetProfile();generation.forgetJobs();
       let saved;try{saved=JSON.parse(localStorage.getItem(KEY) || 'null');}catch(_){}
       const initial=saved?.state || C.seed();setStore(RecipeData.createStore(saved?.recipeData || initial.recipes));
       setState({...initial,recipes:store.recipes,page:'mine'});
