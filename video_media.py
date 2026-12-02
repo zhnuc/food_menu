@@ -113,12 +113,25 @@ def _ffmpeg(args):
     if result.returncode:raise ValueError('视频或关键帧处理失败，请检查原视频文件')
 
 
+def has_frames(directory,data):
+    return bool(data.get('frames')) and all((directory/Path(f['asset']).name).exists() for f in data['frames'])
+
+
 def _frames(directory,data):
+    """Take the still frames, then drop the video: nothing uses it afterwards.
+    A failed video is dropped too, so a retry downloads it again."""
+    try:_sample(directory,data)
+    finally:
+        for path in directory.glob('video.*'):path.unlink(missing_ok=True)
+        data.pop('video',None)
+
+
+def _sample(directory,data):
     video=directory/'video.mp4'
     if not video.exists():return
     interval=max(max(2,min(6,int(os.getenv('VIDEO_FRAME_INTERVAL','3')))),math.ceil(data['duration']/30))
     profile=f'continuous-v1:{interval}:960'
-    if data.get('frameProfile')==profile and data.get('frames') and all((directory/Path(f['asset']).name).exists() for f in data['frames']):return
+    if data.get('frameProfile')==profile and has_frames(directory,data):return
     seconds=list(range(0,math.ceil(data['duration']),interval))
     # Decode once instead of starting and seeking a new FFmpeg for each frame.
     _ffmpeg(['-i',str(video),'-an','-vf',f"select='gte(t,selected_n*{interval})',scale=w='min(iw,960)':h='min(ih,960)':force_original_aspect_ratio=decrease",
@@ -136,7 +149,6 @@ def _frames(directory,data):
     data.pop('visionProcessed',None);data.pop('visionAssets',None)
     data['frames']=frames
     data['frameProfile']=profile
-    data['video']=f"/media/{data['noteId']}/video.mp4"
 
 
 def _bili(url,directory,note,expand_bili):
@@ -207,7 +219,7 @@ def extract(url,vision_key='',vision_url='',vision_model='',request_json=None,ex
         data['evidence']=[e for e in data['evidence'] if e.get('kind')!='transcript']
         data.pop('transcribed',None)
         data['warnings']=[w for w in data.get('warnings',[]) if not any(word in w for word in ['语音','音轨','转录','字幕','人声'])]
-        if not data.get('images') and not (directory/'video.mp4').exists():
+        if not data.get('images') and not has_frames(directory,data) and not (directory/'video.mp4').exists():
             data=_bili(url,directory,note,expand_bili) if kind=='bilibili' else _douyin(url,directory,note)
         timings={'acquireSeconds':round(time.perf_counter()-acquire_start,3),'mediaCacheHit':cache_hit}
         frame_start=time.perf_counter()

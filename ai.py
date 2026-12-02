@@ -25,7 +25,19 @@ def settings(stage=''):
             model)
 
 
+def adapt(url, body):
+    """DeepSeek thinks by default (slow, long), and its JSON mode needs the word JSON in a prompt."""
+    if not isinstance(body, dict) or urlparse(url).hostname != 'api.deepseek.com':
+        return body
+    body = {'thinking': {'type': 'disabled'}, **body}
+    messages = body.get('messages') or []
+    if body.get('response_format') and 'json' not in json.dumps([m.get('content') for m in messages if m.get('role') == 'system']).lower():
+        body['messages'] = [{'role': 'system', 'content': '只输出 JSON。'}, *messages]
+    return body
+
+
 def _request_json(url, body=None, token='', timeout=45):
+    body = adapt(url, body)
     request = Request(url, data=json.dumps(body).encode() if body is not None else None,
         headers={'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0',
                  **({'Authorization': 'Bearer ' + token} if token else {})})

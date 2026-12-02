@@ -54,13 +54,15 @@ def _download_image(url, path):
 def extract(url,vision_key='',vision_url='',vision_model='',request_json=None):
     import yt_dlp
     from xhs_adapter import PublicShareXHSIE
-    from video_media import _frames
+    from video_media import _frames,has_frames
     acquire_start=time.perf_counter()
     target,note=resolve(url);directory=DATA/note;directory.mkdir(parents=True,exist_ok=True)
     cached=directory/'extracted.json'
-    cache_hit=cached.exists()
-    if cached.exists():data=json.loads(cached.read_text(encoding='utf-8'))
-    else:
+    data=json.loads(cached.read_text(encoding='utf-8')) if cached.exists() else None
+    # The video is dropped after its frames are taken; download again only if those are missing.
+    if data and data.get('duration') and not has_frames(directory,data) and not (directory/'video.mp4').exists():data=None
+    cache_hit=data is not None
+    if data is None:
         height=max(240,min(720,int(os.getenv('MEDIA_VIDEO_HEIGHT','480'))))
         opts={'quiet':True,'noprogress':True,'http_headers':{'User-Agent':SHARE_UA},'socket_timeout':25,'retries':0,'noplaylist':True,'max_filesize':100_000_000,'outtmpl':str(directory/'video.%(ext)s'),'format':video_format(height),'ignore_no_formats_error':True}
         with yt_dlp.YoutubeDL(opts) as engine:
@@ -100,7 +102,9 @@ def extract(url,vision_key='',vision_url='',vision_model='',request_json=None):
                 cached.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8')
     data['_timings']={'acquireSeconds':round(time.perf_counter()-acquire_start,3),'mediaCacheHit':cache_hit}
     frame_start=time.perf_counter()
-    if data.get('duration'):_frames(directory,data)
+    if data.get('duration'):
+        _frames(directory,data)
+        cached.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8')
     data['_timings']['framesSeconds']=round(time.perf_counter()-frame_start,3)
     # Older cache entries predate explicit source metadata.
     metadata=directory/'metadata.json'

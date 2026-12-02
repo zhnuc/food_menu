@@ -24,3 +24,8 @@ if [[ -d /opt/together-kitchen-private/gateway-configs ]]; then
 fi
 mv "$task_work" "$task_backup_dir/$task_stamp"
 echo "Private backup completed: $task_stamp"
+# Keep the newest three; this only runs after a successful backup.
+find "$task_backup_dir" -mindepth 1 -maxdepth 1 -type d -regextype posix-extended -regex '.*/[0-9]{8}T[0-9]{6}Z' | sort | head -n -3 | while read -r task_old; do
+    rm -rf -- "$task_old"
+    echo "Removed old backup: $(basename "$task_old")"
+done

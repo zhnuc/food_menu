@@ -68,4 +68,8 @@ docker compose --env-file deploy/production.env -f deploy/compose.yaml -f deploy
 # 使用正式模型 API 时去掉 gateway.yaml。
 ```
 
-deploy/backup.sh 会短暂停止 API/worker，配套备份数据库与图片、平台媒体，然后恢复服务。它不删除数据库卷、不自动覆盖备份；敏感备份保存在 /opt/together-kitchen-private/backups。首次恢复演练通过后安装 deploy/together-kitchen-backup.service 与 .timer 到 /etc/systemd/system，启用 timer；每日台北时间 03:00 执行。备份仍在同一服务器，后续需异机加密副本、容量告警及保留策略；旧备份仅由管理员检查后移走或删除。
+deploy/backup.sh 会短暂停止 API/worker，配套备份数据库与图片、平台媒体，然后恢复服务。它不删除数据库卷、不自动覆盖备份；敏感备份保存在 /opt/together-kitchen-private/backups。首次恢复演练通过后安装 deploy/together-kitchen-backup.service 与 .timer 到 /etc/systemd/system，启用 timer；每日台北时间 03:00 执行。每次备份成功后自动删除旧的，只留最新 3 份。备份仍在同一服务器，后续需异机加密副本和容量告警。
+
+视频抽完画面就删除，`data/` 里只留截图、帖子图片和识别结果；菜谱封面和来源要用这些图片。
+
+2026-12-02 起线上和本机的模型改为 DeepSeek（`MODEL_BASE_URL=https://api.deepseek.com`，模型名都用 `deepseek-flash`），`ai.py` 会自动关掉它的思考模式。线上旧网关已停，`deploy/gateway.yaml` 在服务器上改名为 `gateway.yaml.off`；改回原名会让备份脚本再次启动网关。
