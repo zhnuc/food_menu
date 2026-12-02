@@ -11,7 +11,9 @@ import kitchen_storage
 TABLES=['households','users','sessions','attempts','kitchen_files','kitchen_spaces','kitchen_stocks',
         'kitchen_meals','kitchen_meta','kitchen_evidence','kitchen_operations',
         'kitchen_allocations','kitchen_records','kitchen_recipes','kitchen_commands',
-        'ai_jobs','ai_job_events','ai_usage','media_grants']
+        'ai_jobs','ai_job_events','ai_usage','media_grants','shares','pick_runs','pick_prefs']
+# Added after the first release: a backup made before them restores without them.
+LATER={'shares','pick_runs','pick_prefs'}
 
 
 def backup(store,path):
@@ -53,7 +55,7 @@ def restore(store,path):
 
 
 def _restore(store,data,archive):
-    if data.get('format')!='together-private-backup' or data.get('version') not in (1,2) or set(data.get('tables',{}))!=set(TABLES):
+    if data.get('format')!='together-private-backup' or data.get('version') not in (1,2) or not set(TABLES)-LATER<=set(data.get('tables',{}))<=set(TABLES):
         raise ValueError('备份格式不正确')
     if data['version']==2 and archive is None:raise ValueError('文件备份缺失')
     created=[]
@@ -68,7 +70,7 @@ def _restore(store,data,archive):
             # Column whitelist comes from the destination, not the backup file.
             cursor=db.execute('SELECT * FROM '+table+' LIMIT 0')
             columns=[column[0] for column in cursor.description if not(table=='kitchen_stocks' and column[0]=='quantity')]
-            for row in data['tables'][table]:
+            for row in data['tables'].get(table,[]):
                 if not isinstance(row,dict) or set(row)!=set(columns):raise ValueError('备份字段不正确')
                 db.execute(f'INSERT INTO {table}({",".join(columns)}) VALUES ({",".join("?" for _ in columns)})',[row[key] for key in columns])
         for row in db.execute('SELECT id FROM households').fetchall():
